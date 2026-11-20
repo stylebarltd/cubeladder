@@ -43,6 +43,61 @@ if [[ -z "${VORTEX_TOKEN:-}" ]]; then
 fi
 v_curl() { printf 'header = "Authorization: Bearer %s"\n' "$VORTEX_TOKEN" | curl -K - -s -S --connect-timeout 10 "$@"; }
 
+# The gateway refuses a log above ~1 MB in one request (413 "Log too large for a
+# single request; use HTTP Range") and sends only ~10 KB/s. So a log comes in
+# Range pieces of 1 MB, and the local copy in tmp/ is kept: each run asks only
+# for the bytes after it. Downloads stop after VORTEX_BUDGET seconds per run
+# (the cron runs every 10 minutes) and go on in the next run.
+CHUNK=$((1024 * 1024))
+BUDGET="${VORTEX_BUDGET:-300}"
+STARTED=$SECONDS
+
+# v_download PATH OUT -> 0: OUT is the complete log and has new bytes,
+# 3: complete, nothing new, 4: budget used up (OUT incomplete), 1: error ($v_err)
+v_download() {
+    local path="$1" out="$2" part="$2.part" hdr="$2.hdr" start code range total got=0
+    v_err=""
+    # a copy that is not a log (an old error text) starts over
+    if [[ -s "$out" ]] && ! head -c 300 "$out" | grep -q 'AssaultCube'; then rm -f "$out"; fi
+    start=0
+    [[ -s "$out" ]] && start=$(stat -c %s "$out")
+    while :; do
+        if (( SECONDS - STARTED >= BUDGET )); then rm -f "$part" "$hdr"; return 4; fi
+        # the gateway fails now and then (500 "error code: 1101"): up to 4 tries
+        local try
+        for try in 1 2 3 4; do
+            if ! code=$(v_curl --max-time 300 -H "Range: bytes=$start-$((start + CHUNK - 1))" \
+                    -D "$hdr" -o "$part" -w '%{http_code}' "$GATEWAY$path" 2>&1); then
+                v_err="$(echo "$code" | tail -n 1)"; code=0
+            fi
+            [[ "$code" =~ ^(0|5[0-9][0-9])$ ]] || { v_err=""; break; }
+            sleep $((try * 2))
+        done
+        if [[ "$code" == 0 ]]; then rm -f "$part" "$hdr"; return 1; fi
+        range=$(grep -i '^content-range:' "$hdr" | tr -d '\r' | sed 's/^[^:]*: *//' || true)
+        total="${range##*/}"
+        case "$code" in
+            206)  # bytes a-b/total
+                if (( start == 0 )); then mv "$part" "$out"; else cat "$part" >> "$out"; fi
+                got=1
+                start=$(stat -c %s "$out")
+                [[ "$total" =~ ^[0-9]+$ ]] && (( start < total )) || break
+                ;;
+            200)  # the whole log in one piece
+                mv "$part" "$out"; got=1; break ;;
+            416)  # nothing after our copy; a shorter log on the gateway means a new file
+                if [[ "$total" =~ ^[0-9]+$ ]] && (( total < start )); then
+                    rm -f "$out"; start=0; continue
+                fi
+                break ;;
+            *)
+                v_err="HTTP $code: $(head -c 200 "$part" 2>/dev/null)"; rm -f "$part" "$hdr"; return 1 ;;
+        esac
+    done
+    rm -f "$part" "$hdr"
+    (( got )) && return 0 || return 3
+}
+
 # the newest log, and the one before it when the server just started a new one
 # (its last lines). Nothing older than VORTEX_SINCE (yyyymmdd): the ladder
 # starts there for these servers.
@@ -92,12 +147,15 @@ for key in "${!VORTEX_SERVERS[@]}"; do
     while IFS=$'\t' read -r file path; do
         [[ -z "$file" ]] && continue
         echo "✔ $key: $file"
-        if err=$(v_curl --max-time 300 -o "$TMP_DIR/$file" "$GATEWAY$path" 2>&1); then
-            echo "➡ Parsing $key → $file" >> "$LOGFILE"
-            "$BASE_DIR/bin/cake" ProcessLogs "$key" "$file" "$TMP_DIR/$file" >> "$LOGFILE" 2>&1 \
-                || echo "ProcessLogs $key failed!" >> "$LOGFILE"
-        else
-            echo "Vortex download failed for $key: $file ($(echo "$err" | tail -n 1))" >> "$LOGFILE"
-        fi
+        rc=0; v_download "$path" "$TMP_DIR/$file" || rc=$?
+        case "$rc" in
+            0)
+                echo "➡ Parsing $key → $file" >> "$LOGFILE"
+                "$BASE_DIR/bin/cake" ProcessLogs "$key" "$file" "$TMP_DIR/$file" >> "$LOGFILE" 2>&1 \
+                    || echo "ProcessLogs $key failed!" >> "$LOGFILE" ;;
+            3)  echo "  nothing new" ;;
+            4)  echo "Vortex download for $key: $file goes on next run ($(stat -c %s "$TMP_DIR/$file" 2>/dev/null || echo 0) bytes so far)" >> "$LOGFILE" ;;
+            *)  echo "Vortex download failed for $key: $file ($v_err)" >> "$LOGFILE" ;;
+        esac
     done <<< "$files"
 done

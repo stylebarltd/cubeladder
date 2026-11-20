@@ -15,7 +15,8 @@ use Cake\Http\Client\FormData;
 use Throwable;
 
 /**
- * Hall of Fame news in the Discord achievements channel (after every
+ * Hall of Fame news in the Discord #hall-of-fame channel
+ * (Ladder.discord.hof.webhook, else the achievements channel; after every
  * import, process_logs.sh): compares the top 10 of every category (the aim
  * trainer's included) with the last run (tmp/discord_hof.json) and posts one embed per changed category
  * - new entries, players who beat their own record, who moved and who
@@ -37,7 +38,7 @@ class DiscordHofCommand extends Command
 
     protected function buildOptionParser(ConsoleOptionParser $parser): ConsoleOptionParser
     {
-        return $parser->setDescription('Post Hall of Fame changes (top 10 per category) to the Discord achievements channel')
+        return $parser->setDescription('Post Hall of Fame changes (top 10 per category) to the Discord #hall-of-fame channel')
             ->addOption('dry-run', ['boolean' => true, 'help' => 'Print the changes and write the pictures to tmp/, post and save nothing']);
     }
 
@@ -189,9 +190,10 @@ class DiscordHofCommand extends Command
     /** One message per up to 10 categories, each embed with its picture */
     private function post(array $posts, string $site, ConsoleIo $io): void
     {
-        $webhook = Configure::read('Ladder.discord.achievements.webhook');
+        $webhook = Configure::read('Ladder.discord.hof.webhook')
+            ?: Configure::read('Ladder.discord.achievements.webhook');
         if (empty($webhook)) {
-            $io->out('No achievements webhook configured - not posted');
+            $io->out('No Hall of Fame webhook configured (Ladder.discord.hof.webhook) - not posted');
 
             return;
         }

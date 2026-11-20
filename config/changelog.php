@@ -7,6 +7,22 @@
 return [
     'Changelog' => [
         [
+            'date' => '2026-11-20',
+            'title' => 'Hall of Fame news in its own Discord channel',
+            'link' => '/players/hall_of_fame',
+            'items' => [
+                '**New entries and records in the Hall of Fame** are posted in **#hall-of-fame** now, no longer between the achievements.',
+            ],
+        ],
+        [
+            'date' => '2026-11-20',
+            'title' => 'Vortex games are counted again',
+            'link' => '/live',
+            'items' => [
+                '**Games on the Vortex CTF servers since 15 November were missing**: their log files got too big to download in one go. They come in pieces now, and the missing games are added over the next hours.',
+            ],
+        ],
+        [
             'date' => '2026-11-18',
             'title' => 'pioac.eu servers with their own logo',
             'link' => '/live',

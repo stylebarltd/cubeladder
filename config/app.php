@@ -685,6 +685,12 @@ return [
                 'webhook' => env('DISCORD_ACHIEVEMENTS_WEBHOOK'),
             ],
 
+            // #hall-of-fame channel: bin/cake discord_hof after every import
+            // (Hall of Fame changes); without it they go to the achievements channel
+            'hof' => [
+                'webhook' => env('DISCORD_HOF_WEBHOOK'),
+            ],
+
             // welcome channel: bin/cake discord_welcome (posted once, re-run edits it)
             'welcome' => [
                 'webhook' => env('DISCORD_WELCOME_WEBHOOK'),
