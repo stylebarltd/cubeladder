@@ -112,6 +112,9 @@ EOF
     echo "➡ CleanUp"
     "$BASE_DIR/bin/cake" CleanUp >> "$LOGFILE" 2>&1
 
+    echo "➡ update_countries"
+    "$BASE_DIR/bin/cake" update_countries >> "$LOGFILE" 2>&1
+
     echo "➡ GeoPlayers"
     "$BASE_DIR/bin/cake" GeoPlayers >> "$LOGFILE" 2>&1
 

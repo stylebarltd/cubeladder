@@ -7,11 +7,18 @@
 return [
     'Changelog' => [
         [
+            'date' => '2026-11-23',
+            'title' => 'Your flag follows you',
+            'items' => [
+                '**Moved to another country?** Your flag changes to the country you played most games from in the last 30 days (at least 2). A short trip keeps your flag.',
+            ],
+        ],
+        [
             'date' => '2026-11-20',
             'title' => 'Hall of Fame news in its own Discord channel',
             'link' => '/players/hall_of_fame',
             'items' => [
-                '**New entries and records in the Hall of Fame** are posted in **#hall-of-fame** now, no longer between the achievements.',
+                '**New entries and records in the Hall of Fame** are posted in **#hall-of-fame** now, as a real notification, so you see it when someone takes a top 10 spot.',
             ],
         ],
         [

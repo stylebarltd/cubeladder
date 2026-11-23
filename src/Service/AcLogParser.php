@@ -797,6 +797,11 @@ class AcLogParser
                     $this->statsBuffer[$key]['team'] = $team;
                 }
                 $this->statsBuffer[$key]['minutes_played'] = (int)($this->statsBuffer[$key]['minutes_played'] ?? 0) + 1;
+                // the country of this game's IP (update_countries moves the flag after a move)
+                if ($row['host'] && filter_var($row['host'], FILTER_VALIDATE_IP)
+                    && ($country = $this->ipToCountryCached($row['host']))) {
+                    $this->statsBuffer[$key]['country'] = $country;
+                }
             }
             $timelineRow = [
                 'id' => $playerId, 'n' => $row['name'], 'team' => $team,
@@ -1021,6 +1026,7 @@ class AcLogParser
             'death' => (int)($values['death'] ?? 0),
             'tk' => $int('tk'),
             'ping' => (int)($values['ping'] ?? 0),
+            'host' => $values['host'] ?? null,
         ];
     }
 
@@ -1294,9 +1300,9 @@ class AcLogParser
             'sprayed','punctured','splattered','peppered','slashed','gibbed','picked_off','suicided',
             'stole_the_flag','lost_the_flag','returned_the_flag','scored_with_the_flag',
             'picked_up_the_flag','dropped_the_flag','failed_to_score',
-            'longest_streak','total_score','kd_ratio','team','minutes_played','avg_ping'
+            'longest_streak','total_score','kd_ratio','team','minutes_played','avg_ping','country'
         ];
-        $value = fn(array $row, string $col) => in_array($col, ['team', 'avg_ping'], true) ? ($row[$col] ?? null) : ($row[$col] ?? 0);
+        $value = fn(array $row, string $col) => in_array($col, ['team', 'avg_ping', 'country'], true) ? ($row[$col] ?? null) : ($row[$col] ?? 0);
 
         $placeholders = [];
         $bindings = [];

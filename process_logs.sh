@@ -138,6 +138,12 @@ if ! "$BASE_DIR/bin/cake" CleanUp >> "$LOGFILE" 2>&1; then
     echo "CleanUp failed!" >> "$LOGFILE"
 fi
 
+echo "➡ update_countries"
+# the flag follows a move: country of most games in the last 30 days (before GeoPlayers)
+if ! "$BASE_DIR/bin/cake" update_countries >> "$LOGFILE" 2>&1; then
+    echo "update_countries failed!" >> "$LOGFILE"
+fi
+
 echo "➡ GeoPlayers"
 if ! "$BASE_DIR/bin/cake" GeoPlayers >> "$LOGFILE" 2>&1; then
     echo "GeoPlayers failed!" >> "$LOGFILE"
