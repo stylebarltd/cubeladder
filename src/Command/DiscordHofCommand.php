@@ -190,23 +190,31 @@ class DiscordHofCommand extends Command
     /** One message per up to 10 categories, each embed with its picture */
     private function post(array $posts, string $site, ConsoleIo $io): void
     {
-        $webhook = Configure::read('Ladder.discord.hof.webhook')
-            ?: Configure::read('Ladder.discord.achievements.webhook');
+        // #hall-of-fame: a real notification for everyone; the achievements
+        // channel (fallback without it) stays silent
+        $own = Configure::read('Ladder.discord.hof.webhook');
+        $webhook = $own ?: Configure::read('Ladder.discord.achievements.webhook');
         if (empty($webhook)) {
             $io->out('No Hall of Fame webhook configured (Ladder.discord.hof.webhook) - not posted');
 
             return;
         }
         foreach (array_chunk($posts, 10) as $chunk) {
-            $form = new FormData();
-            $json = $form->newPart('payload_json', (string)json_encode([
+            $payload = [
                 'username' => 'cubeLadder Hall of Fame',
                 'avatar_url' => $site . '/img/brand/cubeladder-discord-icon-512.png',
                 'embeds' => array_column($chunk, 'embed'),
                 'attachments' => array_map(fn($i, $p) => ['id' => $i, 'filename' => $p['filename']], array_keys($chunk), $chunk),
                 'allowed_mentions' => ['parse' => []],
-                'flags' => 4096, // SUPPRESS_NOTIFICATIONS: no sound in the achievements channel
-            ]));
+            ];
+            if ($own) {
+                // the text of the notification: which lists changed
+                $payload['content'] = implode("\n", array_map(fn($p) => '**' . $p['embed']['title'] . '**', $chunk));
+            } else {
+                $payload['flags'] = 4096; // SUPPRESS_NOTIFICATIONS: no sound in the achievements channel
+            }
+            $form = new FormData();
+            $json = $form->newPart('payload_json', (string)json_encode($payload));
             $json->type('application/json');
             $form->add($json);
             foreach ($chunk as $i => $p) {
