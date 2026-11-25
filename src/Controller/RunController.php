@@ -25,13 +25,19 @@ class RunController extends AppController
         $this->FormProtection->setConfig('unlockedActions', ['start', 'finish']);
     }
 
+    /** The open tabs of /run (Ladder.runTabs; all of FlagRun::TABS when unset) */
+    public static function openTabs(): array
+    {
+        return (array)(\Cake\Core\Configure::read('Ladder.runTabs') ?? array_keys(FlagRun::TABS));
+    }
+
     public function index()
     {
         $this->viewBuilder()->disableAutoLayout();
         // per tab, the maps that have what it needs (flagrun.json, tools/flagrun/routes.mjs)
         $all = FlagRun::maps();
         $tabs = [];
-        foreach (FlagRun::TABS as $tab => $names) {
+        foreach (array_intersect_key(FlagRun::TABS, array_flip(self::openTabs())) as $tab => $names) {
             foreach ($names as $name) {
                 if (FlagRun::onTab($tab, $name)) {
                     $tabs[$tab][$name] = $all[$name]['title'];
@@ -63,6 +69,9 @@ class RunController extends AppController
     {
         $this->request->allowMethod(['post']);
         $mode = (string)($this->request->getData('mode') ?: 'flag');
+        if (!in_array($mode, self::openTabs(), true)) {
+            return $this->json(['error' => 'This mode is closed for now.'], 404);
+        }
         $player = $this->request->getAttribute('identity')?->id;
         $result = $mode === Aim3D::MODE
             ? (new Aim3D())->start((string)$this->request->getData('map'), $player)
@@ -104,6 +113,9 @@ class RunController extends AppController
     {
         $map = (string)$this->request->getQuery('map');
         $mode = (string)($this->request->getQuery('mode') ?: 'flag');
+        if (!in_array($mode, self::openTabs(), true)) {
+            return $this->json(['error' => 'This mode is closed for now.'], 404);
+        }
         if ($mode === Aim3D::MODE && FlagRun::onTab(Aim3D::MODE, $map)) {
             $aim = new Aim3D();
 

@@ -17,7 +17,7 @@
     <?= $this->Html->meta('csrfToken', $this->request->getAttribute('csrfToken')) ?>
 
     <!-- Tailwind CSS -->
-    <?= $this->Html->css('tailwind.css?ver=1.97') ?>
+    <?= $this->Html->css('tailwind.css?ver=1.98') ?>
 
     <!-- cubeLadder icon (webroot/img/brand) -->
     <?= $this->Html->meta('icon', '/favicon.ico') ?>
@@ -92,9 +92,9 @@
                     <a href="/play" class="hidden md:inline-block p-2 hover:text-zinc-500 transition" title="Aim trainer" aria-label="Aim trainer">
                         <i class="fa-solid fa-crosshairs"></i>
                     </a>
-                    <!-- Flag run, Run & Gun, QR hunt: first person in the browser (desktop only) -->
-                    <a href="/run" class="hidden md:inline-block p-2 hover:text-zinc-500 transition" title="Flag run, Run &amp; Gun, QR hunt: AssaultCube in your browser" aria-label="Flag run, Run &amp; Gun, QR hunt">
-                        <i class="fa-solid fa-flag"></i>
+                    <!-- QR hunt: first person in the browser (desktop only; flag run and Run & Gun closed for now, Ladder.runTabs) -->
+                    <a href="/run" class="hidden md:inline-block p-2 hover:text-zinc-500 transition" title="QR hunt: AssaultCube in your browser" aria-label="QR hunt">
+                        <i class="fa-solid fa-qrcode"></i>
                     </a>
 
                     <!-- Search -->
@@ -202,7 +202,7 @@
                 </a>
                 <a href="/maps" class="block px-3 py-2 hover:bg-zinc-600 rounded-md">Maps</a>
                 <a href="/play" class="hidden md:flex items-center gap-2 px-3 py-2 hover:bg-zinc-600 rounded-md"><i class="fa-solid fa-crosshairs"></i> Aim trainer</a><!-- the game is not played on phones -->
-                <a href="/run" class="hidden md:flex items-center gap-2 px-3 py-2 hover:bg-zinc-600 rounded-md"><i class="fa-solid fa-flag"></i> Flag run, Run &amp; Gun, QR hunt</a><!-- mouse and keyboard only -->
+                <a href="/run" class="hidden md:flex items-center gap-2 px-3 py-2 hover:bg-zinc-600 rounded-md"><i class="fa-solid fa-qrcode"></i> QR hunt</a><!-- mouse and keyboard only -->
 
                 <a href="/stats" class="flex items-center gap-2 px-3 py-2 hover:bg-zinc-600 rounded-md"><i class="fa-solid fa-users"></i> Community stats</a>
                 <a href="/about" class="flex items-center gap-2 px-3 py-2 hover:bg-zinc-600 rounded-md"><i class="fa-solid fa-circle-question"></i> About, rules &amp; what's new</a>

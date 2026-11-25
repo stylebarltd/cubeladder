@@ -7,6 +7,15 @@
 return [
     'Changelog' => [
         [
+            'date' => '2026-11-25',
+            'title' => '/run is the QR hunt now',
+            'link' => '/run',
+            'items' => [
+                '**The QR hunt has the page to itself:** the QR code in the menu takes you straight there. Flag run and Run & Gun are closed for now; their boards are kept.',
+                '**10 codes, 10 unlocks:** every code you find unlocks something new on cubeLadder, from your share card to your own avatar and the gold badge.',
+            ],
+        ],
+        [
             'date' => '2026-11-23',
             'title' => 'Your flag follows you',
             'items' => [

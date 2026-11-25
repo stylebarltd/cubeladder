@@ -2,7 +2,8 @@
 /**
  * /run: AssaultCube in the browser, first person on the real maps with the
  * game's own movement (webroot/map3d: physics.js ports physics.cpp). Full
- * window, no site layout. Three tabs (FlagRun::TABS, each with its maps):
+ * window, no site layout. Three tabs (FlagRun::TABS, each with its maps), of
+ * which only the open ones show (Ladder.runTabs: just the QR hunt for now):
  * - Flag run: to the enemy flag and back, best time (App\Service\FlagRun)
  * - Run & Gun: the map's pickup course in order and players to shoot, points
  *   (App\Service\Aim3D)
@@ -30,10 +31,10 @@ $csrf = (string)$this->request->getAttribute('csrfToken');
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <meta name="csrfToken" content="<?= h($csrf) ?>">
-<title>Flag run, Run &amp; Gun, QR hunt · cubeLadder</title>
-<meta name="description" content="AssaultCube in your browser: flag runs, Run & Gun and the QR hunt on the real maps, with the game's own movement and rifle. Boards per map.">
-<meta property="og:title" content="Flag run, Run &amp; Gun, QR hunt · cubeLadder">
-<meta property="og:description" content="AssaultCube in your browser: flag runs, Run & Gun and the QR hunt on the real maps. Boards per map.">
+<title>QR hunt · cubeLadder</title>
+<meta name="description" content="The QR hunt: AssaultCube in your browser. 10 QR codes hidden in cl_angkorwat, cl_lost and cl_cube, with the game's own movement and rifle. Every code unlocks something on your profile.">
+<meta property="og:title" content="QR hunt · cubeLadder">
+<meta property="og:description" content="AssaultCube in your browser: 10 QR codes hidden in three maps. Every code unlocks something on your profile.">
 <style>
   html, body { margin: 0; height: 100%; overflow: hidden; background: #0d0f14; color: #e6e9ef; font: 15px/1.45 system-ui, sans-serif; }
   canvas#view { display: block; width: 100vw; height: 100vh; }
@@ -113,10 +114,12 @@ $csrf = (string)$this->request->getAttribute('csrfToken');
   <div class="head"><h1>AssaultCube in your browser <small>cubeLadder</small></h1><a class="home" href="/">&#8592; Home</a></div>
   <div class="muted">The game's own maps and movement &ndash; jumps, crouch jumps and strafe jumps work as in AC. Desktop with a mouse.
     Just for fun &ndash; not part of the ladder.</div>
-  <div class="modes" id="modes">
-    <button type="button" data-mode="flag">Flag run</button>
-    <button type="button" data-mode="rungun">Run &amp; Gun</button>
-    <button type="button" data-mode="qr">QR hunt</button>
+  <?php // only the open tabs (Ladder.runTabs); one tab alone needs no tab bar
+  $modeNames = ['flag' => 'Flag run', 'rungun' => 'Run &amp; Gun', 'qr' => 'QR hunt']; ?>
+  <div class="modes" id="modes"<?= count($tabs) > 1 ? '' : ' hidden' ?>>
+    <?php foreach (array_intersect_key($modeNames, $tabs) as $key => $label): ?>
+    <button type="button" data-mode="<?= h($key) ?>"><?= $label ?></button>
+    <?php endforeach; ?>
   </div>
   <div class="muted" id="modetext"></div>
   <div class="grid">
@@ -130,6 +133,24 @@ $csrf = (string)$this->request->getAttribute('csrfToken');
       <p class="muted"><?= $authPlayer
         ? 'Playing as <b>' . h($authPlayer->name) . '</b> &ndash; your best per map goes on the board.'
         : 'Playing as a guest: your result counts only for you. To get on the board, say <span class="code" style="font-size:16px">' . h((string)$linkCode) . '</span> in a game on a cubeLadder server &ndash; this page recognises you by itself.' ?></p>
+      <!-- QR hunters: in the left column, so the right one (levels) needs no scrollbar -->
+      <div id="qrhunters" hidden>
+      <h3 style="margin-top:14px"><span>QR hunters</span> <small><?= count($qrHunters) ?> <?= count($qrHunters) === 1 ? 'player' : 'players' ?> &middot; <?= (int)$qrTotal ?> codes hidden</small></h3>
+      <?php if ($qrHunters): ?>
+      <table><thead><tr><th class="l">#</th><th class="l">Player</th><th class="l">Level</th><th>Codes</th></tr></thead><tbody>
+        <?php foreach ($qrHunters as $i => $h): ?>
+        <tr class="<?= $authPlayer && $h['player_id'] === (string)$authPlayer->id ? 'me' : '' ?>">
+          <td class="n"><?= $i + 1 ?></td>
+          <td><a href="<?= h($this->Url->build(['controller' => 'Players', 'action' => 'view', $h['player_id']])) ?>" style="color:inherit"><?= h($h['name']) ?></a> <?= $this->Layout->flag($h['country']) ?></td>
+          <td class="muted"><?= h((string)QrHunt::levelName($h['level'])) ?></td>
+          <td class="t"><?= (int)$h['level'] ?></td>
+        </tr>
+        <?php endforeach; ?>
+      </tbody></table>
+      <?php else: ?>
+      <p class="muted">Nobody has found a code yet. Be the first.</p>
+      <?php endif; ?>
+      </div>
     </div>
     <div id="boards">
       <h3><span>This week</span> <small id="mapname"></small></h3>
@@ -150,21 +171,6 @@ $csrf = (string)$this->request->getAttribute('csrfToken');
       </ul>
       <p class="muted">Hint: the rifle's recoil pushes you &ndash; shoot at the ground while you jump to get onto higher edges.
         <?= $authPlayer ? '' : 'Scanning works as a guest too: the code page tells you how to link your name.' ?></p>
-      <h3 style="margin-top:14px"><span>QR hunters</span> <small><?= count($qrHunters) ?> <?= count($qrHunters) === 1 ? 'player' : 'players' ?> &middot; <?= (int)$qrTotal ?> codes hidden</small></h3>
-      <?php if ($qrHunters): ?>
-      <table><thead><tr><th class="l">#</th><th class="l">Player</th><th class="l">Level</th><th>Codes</th></tr></thead><tbody>
-        <?php foreach ($qrHunters as $i => $h): ?>
-        <tr class="<?= $authPlayer && $h['player_id'] === (string)$authPlayer->id ? 'me' : '' ?>">
-          <td class="n"><?= $i + 1 ?></td>
-          <td><a href="<?= h($this->Url->build(['controller' => 'Players', 'action' => 'view', $h['player_id']])) ?>" style="color:inherit"><?= h($h['name']) ?></a> <?= $this->Layout->flag($h['country']) ?></td>
-          <td class="muted"><?= h((string)QrHunt::levelName($h['level'])) ?></td>
-          <td class="t"><?= (int)$h['level'] ?></td>
-        </tr>
-        <?php endforeach; ?>
-      </tbody></table>
-      <?php else: ?>
-      <p class="muted">Nobody has found a code yet. Be the first.</p>
-      <?php endif; ?>
     </div>
   </div>
 </div></div>
@@ -258,13 +264,13 @@ function showCourse() {
 
 // ---- tabs and maps -------------------------------------------------------------------
 function selectMode(m) {
-  if (!TABS[m]) m = "flag";
+  if (!TABS[m]) m = TABS.qr ? "qr" : Object.keys(TABS)[0];
   mode = m;
   try { localStorage.setItem("flagrun.mode", m); } catch {}
   document.querySelectorAll("#modes button").forEach((b) => b.classList.toggle("on", b.dataset.mode === m));
   $("modetext").innerHTML = MODE_TEXT[m];
   $("riflekeys").hidden = !rifleMode();
-  $("boards").hidden = m === "qr"; $("qrpanel").hidden = m !== "qr";
+  $("boards").hidden = m === "qr"; $("qrpanel").hidden = m !== "qr"; $("qrhunters").hidden = m !== "qr";
   $("maps").innerHTML = Object.entries(TABS[m] ?? {}).map(([name, title]) => `<button type="button" data-map="${esc(name)}">${esc(name)}<small>${esc(title)}</small></button>`).join("");
   document.querySelectorAll("#maps button").forEach((b) => b.addEventListener("click", () => selectMap(b.dataset.map)));
   const names = Object.keys(TABS[m] ?? {});

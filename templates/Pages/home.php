@@ -201,6 +201,29 @@ $features = [
         </div>
 
 
+        <!-- QR hunt teaser: /run, the unlocks from QrHunt::UNLOCKS -->
+        <section class="overflow-hidden rounded-xl border border-amber-400/30 bg-black/60 backdrop-blur-[2px] md:flex">
+            <div class="flex-1 p-6">
+                <div class="mb-1 text-xs font-bold uppercase tracking-[0.3em] text-amber-300">The QR hunt</div>
+                <h2 class="flex items-center gap-2 text-2xl font-extrabold text-white"><i class="fa-solid fa-qrcode text-amber-400"></i> 10 codes, 10 things to unlock</h2>
+                <p class="mt-3 text-zinc-300">Ten QR codes are hidden in three of our maps, and you walk through them right in your browser:
+                    <b>cl_angkorwat</b>, <b>cl_lost</b> and <b>cl_cube</b>, with the Hall of Fame as a great hall deep inside.
+                    Scan a code with your phone and you level up. Every level unlocks new features on cubeLadder, and they stay yours.</p>
+                <div class="mt-4 flex flex-wrap gap-1.5">
+                    <?php foreach (\App\Service\QrHunt::UNLOCKS as [$level, $title]): ?>
+                        <span class="rounded-full border border-white/10 bg-white/5 px-2.5 py-1 text-xs text-zinc-300"><b class="text-amber-300"><?= (int)$level ?></b> <?= h($title) ?></span>
+                    <?php endforeach; ?>
+                </div>
+                <div class="mt-5 flex flex-wrap items-center gap-3">
+                    <a href="/run" class="hidden rounded-md bg-amber-500 px-4 py-2 font-bold text-black hover:bg-amber-400 md:inline-block">Start the QR hunt</a>
+                    <span class="text-xs text-zinc-400">On a desktop with a mouse; scan the codes with your phone.</span>
+                </div>
+            </div>
+            <a href="/run" class="hidden md:block md:w-2/5 lg:w-1/3" aria-label="Start the QR hunt">
+                <img src="/img/news/welcome-hall.jpg" alt="The Hall of Fame inside cl_cube" class="h-full w-full object-cover" loading="lazy">
+            </a>
+        </section>
+
         <!-- Row 1: all time ranks / hall of fame records / achievements last week -->
         <div class="grid grid-cols-1 lg:grid-cols-3 gap-6">
 

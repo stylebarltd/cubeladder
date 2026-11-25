@@ -163,7 +163,7 @@ class DiscordWelcomeCommand extends Command
                 . "Scan a code with your phone and you level up. Every level unlocks something on your profile:\n"
                 . implode(' · ', array_slice($levels, 0, 5)) . "\n" . implode(' · ', array_slice($levels, 5)) . "\n\n"
                 . $this->huntLine() . "\n\n"
-                . 'Also on /run: the **flag run** and **Run & Gun**, with weekly boards. Desktop with a mouse.',
+                . 'Desktop with a mouse.',
             'image' => ['url' => $site . '/img/news/welcome-hall.jpg'],
             'footer' => ['text' => 'Have fun and see you on the servers!'],
         ];

@@ -524,6 +524,11 @@ return [
         // enabled locally via app_local.php).
         'streakBanner' => false,
 
+        // /run: the tabs that are open (FlagRun::TABS: 'flag', 'rungun', 'qr').
+        // Flag run and Run & Gun are closed for now: no tab, and the server
+        // refuses their runs and boards. Add them back here to reopen.
+        'runTabs' => ['qr'],
+
         // Competitive ladder (/competitive): open to everyone, but not linked
         // anywhere on purpose (only the admin nav knows the page).
         'competitive' => [
