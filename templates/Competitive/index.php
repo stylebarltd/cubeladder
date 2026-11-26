@@ -5,7 +5,7 @@
  * scoreboard style as the All Time Ranking (ranking_board).
  *
  * @var \App\View\AppView $this
- * @var array $ratings comp_ratings rows (+ profile_name, country, picture, kd, acc, gained, lost, expected, score, opp): ranked
+ * @var array $ratings comp_ratings rows (+ profile_name, country, picture, kd, acc, gained, lost, expected, score, opp, left_games, joined): ranked
  * @var array $provisional active players with fewer than $minGames games
  * @var int $inactive ranked players without a game in $activeDays days
  * @var int $activeDays
@@ -423,6 +423,7 @@ $metals = [['1st place', 'text-yellow-300', 'border-t-yellow-300', 'ring-yellow-
                         <th class="px-1.5 py-2 text-right font-normal sm:px-2" title="individual rating 0.1 - 9.9 (5.0 = average): own play against the others in the same games, average of the last <?= \App\Service\CompetitiveRatings::IND_WINDOW ?> games - does not change the Elo">Ind.</th>
                         <th class="hidden px-1.5 py-2 text-right font-normal sm:table-cell sm:px-2" title="score minus expected: above 0 raises the Elo">vs exp.</th>
                         <th class="px-1.5 py-2 text-right font-normal sm:px-2" title="wins - draws - losses">W-D-L</th>
+                        <th class="hidden px-1.5 py-2 text-right font-normal sm:table-cell sm:px-2" title="games left before the end, out of the games played. No penalty: it only shows how often it happens.">Left</th>
                         <th class="hidden px-1.5 py-2 text-right font-normal sm:table-cell sm:px-2" title="frags per death">K/D</th>
                         <th class="hidden px-1.5 py-2 text-right font-normal md:table-cell sm:px-2" title="damage done out of the damage the shots could have done - not in match mode, the server hides it there">Acc</th>
                         <th class="hidden px-1.5 py-2 text-right font-normal lg:table-cell sm:px-2">Peak</th>
@@ -474,6 +475,8 @@ $metals = [['1st place', 'text-yellow-300', 'border-t-yellow-300', 'ring-yellow-
                                 <span class="whitespace-nowrap"><span class="text-green-400"><?= (int)$r['wins'] ?></span>-<?= (int)$r['draws'] ?>-<span class="text-red-400"><?= (int)$r['losses'] ?></span></span>
                                 <span class="mt-1 ml-auto block w-20"><?= $wdlBar($r) ?></span>
                             </td>
+                            <td class="hidden px-1.5 py-2 text-right sm:table-cell sm:px-2 <?= $r['left_games'] ? 'text-amber-300' : 'text-zinc-500' ?>"
+                                title="left <?= (int)$r['left_games'] ?> of <?= (int)$r['joined'] ?> games before the end"><?= (int)$r['left_games'] ?><span class="text-zinc-500">/<?= (int)$r['joined'] ?></span></td>
                             <td class="hidden px-1.5 py-2 text-right text-zinc-200 sm:table-cell sm:px-2"><?= $r['kd'] !== null ? number_format($r['kd'], 2) : '–' ?></td>
                             <td class="hidden px-1.5 py-2 text-right text-zinc-200 md:table-cell sm:px-2"><?= $r['acc'] !== null ? round($r['acc']) . '%' : '–' ?></td>
                             <td class="hidden px-1.5 py-2 text-right text-zinc-400 lg:table-cell sm:px-2"><?= (int)round((float)$r['peak']) ?></td>
@@ -543,7 +546,7 @@ $metals = [['1st place', 'text-yellow-300', 'border-t-yellow-300', 'ring-yellow-
             <span class="ml-1 text-sm font-normal text-zinc-400 group-open:hidden">&ndash; show the calculation</span>
             <p class="mt-2 max-w-4xl text-sm font-normal text-zinc-400">
                 Team games of <b class="text-white">2 vs 2, 3 vs 3</b> and up on the clan match servers (<?= h(implode(', ', array_map($serverName, $servers))) ?>), apart from the ladder.
-                A game counts when it starts with even teams and runs its full 15 minutes &ndash; seen live, every few seconds. Rating: Elo &ndash; everyone starts at
+                A game counts when it starts with even teams, runs its full 15 minutes and both teams finish with the players they started with &ndash; seen live, every few seconds. Rating: Elo &ndash; everyone starts at
                 <?= $start ?>, beating a stronger team brings more. Ranked from <?= $minGames ?> games on (the first ones only find your level), with a game in the last <?= $activeDays ?> days &ndash; names grey out the longer someone hasn't played.
             </p>
         </summary>
@@ -558,6 +561,10 @@ $metals = [['1st place', 'text-yellow-300', 'border-t-yellow-300', 'ring-yellow-
                 <li><b class="text-white">Change</b> = K &times; (result &minus; win chance). K is <?= (int)$k['new'] ?> for your first
                     <?= (int)$k['newGames'] ?> games (finding your level fast), then <?= (int)$k['normal'] ?>.
                     Beating a stronger team brings more than beating a weaker one; losing to a weaker one costs more.</li>
+                <li><b class="text-white">Full line-ups only</b>: a game counts when both teams finish with the players they
+                    started with. If somebody leaves, the game counts for nobody, also when a sub comes in. Somebody dropped?
+                    Pause the game and go on when the player is back under the same name: a pause costs nothing. The
+                    <b class="text-white">Left</b> column shows how often a player left a game; there is no penalty for it.</li>
                 <li>Everything is replayed from the first counted game in order, so every number below can be checked on the game pages.</li>
             </ol>
             <div class="space-y-3">
@@ -589,6 +596,21 @@ $metals = [['1st place', 'text-yellow-300', 'border-t-yellow-300', 'ring-yellow-
                     team result <?= round($iw['win'] * 100) ?>%, teamkills <?= round($iw['discipline'] * 100) ?>% (minus). In modes without flags:
                     damage <?= round(\App\Service\CompetitiveRatings::IND_WEIGHTS['other']['damage'] * 100) ?>%, K/D <?= round(\App\Service\CompetitiveRatings::IND_WEIGHTS['other']['kd'] * 100) ?>%.
                     Your Ind. is the average of your last <?= \App\Service\CompetitiveRatings::IND_WINDOW ?> games; each game's own rating is on the game page. It never changes the Elo.
+                </div>
+                <div class="rounded-lg bg-white/5 p-3 text-xs text-zinc-300">
+                    <div class="mb-1 font-bold text-white"><i class="fa-solid fa-person-walking-arrow-right mr-1 text-amber-300"></i>Leaving, subs and pauses</div>
+                    <ul class="list-disc space-y-1 pl-5">
+                        <li><b>Full line-up:</b> each team needs as many players at the end as it started with, and each of them
+                            must have been there for at least <?= round(\App\Service\CompetitiveTracker::FULL_SHARE * 100) ?>% of the game's minutes.
+                            Joining in the first two minutes or dropping for a moment is fine.</li>
+                        <li><b>Somebody leaves:</b> the game is not counted for anybody. Nobody wins or loses Elo, and the game page says
+                            &ldquo;not counted: a player left&rdquo;.</li>
+                        <li><b>A sub does not repair it:</b> a game with a sub is a different game and stays not counted.</li>
+                        <li><b>Pause:</b> if somebody drops, pause the game and go on when the player is back. Paused time is not
+                            game time, so the player loses nothing, however long the pause was. Come back with the same name.</li>
+                        <li><b>Left column:</b> how many games a player left before the end, out of the games played. There is no
+                            penalty; it only shows how often it happens. Under about a minute and a half in a game is not a leave.</li>
+                    </ul>
                 </div>
                 <p class="text-xs text-zinc-400">In the table: <b class="text-zinc-200">Elo = <?= $start ?> + Gained &minus; Lost</b>.
                     <b class="text-zinc-200">Score</b> is what you got (wins + &frac12; per draw), <b class="text-zinc-200">Expected</b> what the win chances

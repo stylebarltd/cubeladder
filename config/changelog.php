@@ -7,6 +7,17 @@
 return [
     'Changelog' => [
         [
+            'date' => '2026-11-26',
+            'title' => 'Inter Games: full line-ups only',
+            'link' => '/competitive',
+            'hidden' => true,
+            'items' => [
+                '**A game counts for the Elo only when both teams finish with the players they started with.** If somebody leaves, the game counts for nobody, also when a sub comes in.',
+                '**Somebody dropped?** Pause the game and go on when the player is back under the same name: a pause costs nothing.',
+                '**New column "Left":** how many games a player left before the end. No penalty, it only shows how often it happens.',
+            ],
+        ],
+        [
             'date' => '2026-11-25',
             'title' => '/run is the QR hunt now',
             'link' => '/run',

@@ -57,7 +57,19 @@ class CompetitiveController extends AppController
              GROUP BY s.player_key')->fetchAll('assoc') as $t) {
             $totals[$t['player_key']] = $t;
         }
+        // games left: not there at the end of a game that was played to its end (counted, or not counted
+        // because somebody left), after playing a real part of it
+        $left = [];
+        foreach ($conn->execute(
+            'SELECT s.player_key, SUM(s.at_end = 0) left_games, COUNT(*) joined
+             FROM comp_player_stats s INNER JOIN comp_games g ON g.id = s.comp_game_id
+             WHERE (g.counted = 1 OR g.reason LIKE ?) AND s.share >= ?
+             GROUP BY s.player_key', [CompetitiveTracker::LEFT_REASON . '%', CompetitiveTracker::LEFT_SHARE])->fetchAll('assoc') as $t) {
+            $left[$t['player_key']] = $t;
+        }
         foreach ($active as &$r) {
+            $r['left_games'] = (int)($left[$r['player_key']]['left_games'] ?? 0);
+            $r['joined'] = (int)($left[$r['player_key']]['joined'] ?? 0);
             $t = $totals[$r['player_key']] ?? null;
             $r['kd'] = $t ? (int)$t['frags'] / max(1, (int)$t['deaths']) : null;
             $r['acc'] = $t && (int)$t['shot'] > 0 ? (int)$t['damage'] / (int)$t['shot'] * 100 : null;

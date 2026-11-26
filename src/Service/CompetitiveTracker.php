@@ -17,9 +17,20 @@ use Cake\Utility\Text;
  * teams of 2 or more; it counts for the Elo when it was a game of
  * Ladder.competitive.minutes (15) seen from its first minute to its end - the
  * server shows the final scoreboard for 10 seconds after the game
- * (minremain 0), polling every 5 s always catches it. Match mode doesn't
- * matter for that; it only hides damage / accuracy, which are kept when the
- * server shows them (null otherwise).
+ * (minremain 0), polling every 5 s always catches it - and both teams
+ * finished with their full line-up: as many players as the game started
+ * with, each there for FULL_SHARE of it and at the end. A player who leaves
+ * (a sub does not repair that) makes the game count for nobody; a short
+ * disconnect with a rejoin under the same name is not leaving. Match mode
+ * doesn't matter for counting; it only hides damage / accuracy, which are
+ * kept when the server shows them (null otherwise).
+ *
+ * A player's share of a game is measured in game minutes, not in polls: the
+ * minutes (values of minremain) the player was seen in, out of the minutes
+ * the game was seen in. Clan games are paused when somebody drops and go on
+ * when the player is back; the server does not say that it is paused, but
+ * its clock stands still, so the whole pause falls into one minute and
+ * costs the returning player nothing.
  *
  * Players are names + the first three parts of their IP (CompetitiveIdentity).
  *
@@ -36,6 +47,16 @@ class CompetitiveTracker
     public const START_WINDOW = 120;
     /** Part of the game a player must have played to win / lose rating */
     public const MIN_SHARE = 0.5;
+    /**
+     * Part of the game a player must have been there to be one of the full
+     * line-up: joining within START_WINDOW, or about two minutes away in a
+     * 15-minute game, still is.
+     */
+    public const FULL_SHARE = 0.85;
+    /** Start of the reason of a game that does not count because of the line-up rule */
+    public const LEFT_REASON = 'a player left';
+    /** Not there at the end after at least this share of the game: the player left it (shown on the ladder) */
+    public const LEFT_SHARE = 0.1;
     /** Competitive games on MyS are always CTF: other modes are only casual (not saved, not announced) */
     public const MODES = [5];
 
@@ -188,6 +209,11 @@ class CompetitiveTracker
         $game['last_poll'] = $now;
         $game['polls']++;
 
+        // the game minute this poll is in (0 = the final scoreboard, no game time)
+        if ($min > 0) {
+            $game['mins'][$min] = 1;
+        }
+
         $teams = ['CLA' => 0, 'RVSF' => 0];
         $rows = [];
         foreach ($s['players'] as $p) {
@@ -200,6 +226,9 @@ class CompetitiveTracker
             $pl = $game['players'][$name] ?? ['teams' => [], 'seen' => 0, 'ip3' => null];
             $pl['teams'][$team] = ($pl['teams'][$team] ?? 0) + 1;
             $pl['seen']++;
+            if ($min > 0) {
+                $pl['mins'][$min] = 1;
+            }
             $pl['ip3'] = $p['ip3'] ?? $pl['ip3'];
             $pl['last'] = ['team' => $team, 'flags' => (int)$p['flags'], 'frags' => (int)$p['frags'],
                 'deaths' => (int)$p['deaths'], 'tk' => (int)$p['teamkills'],
@@ -217,6 +246,20 @@ class CompetitiveTracker
         if ($min === 0 && $game['first_min'] > 0) {
             $game['final'] = $rows;
         }
+    }
+
+    /**
+     * The part of the game a player was there: game minutes seen in, out of
+     * the game's minutes seen (see the class comment). Polls for a game that
+     * was already running when the minutes were introduced.
+     */
+    private function share(array $game, array $pl): float
+    {
+        if (empty($game['mins'])) {
+            return min(1.0, $pl['seen'] / max(1, $game['polls']));
+        }
+
+        return count(array_intersect_key($pl['mins'] ?? [], $game['mins'])) / count($game['mins']);
     }
 
     /**
@@ -249,7 +292,17 @@ class CompetitiveTracker
             $team = (string)array_key_first($pl['teams']);
             $row = ($final[$name] ?? null) ?: $pl['last'];
             $players[] = ['name' => (string)$name, 'ip3' => $pl['ip3'], 'team' => $team, 'row' => $row,
-                'share' => min(1.0, $pl['seen'] / max(1, $game['polls'])), 'at_end' => isset($final[$name])];
+                'share' => $this->share($game, $pl), 'at_end' => isset($final[$name])];
+        }
+        // a full game needs both full line-ups: nobody left, a sub is not the same game
+        if ($reason === null) {
+            foreach (['CLA', 'RVSF'] as $t) {
+                $full = count(array_filter($players, fn($p) => $p['team'] === $t && $p['at_end'] && $p['share'] >= self::FULL_SHARE));
+                if ($full < $size) {
+                    $reason = sprintf('%s: %s finished with %d of %d', self::LEFT_REASON, $t, $full, $size);
+                    break;
+                }
+            }
         }
         // the team score as in the game: the players there at the end
         $scores = ['CLA' => ['flags' => 0, 'frags' => 0], 'RVSF' => ['flags' => 0, 'frags' => 0]];
