@@ -539,7 +539,7 @@ return [
         'competitive' => [
             'public' => true,
             // the clan match servers whose games count (CompetitiveTracker)
-            'servers' => ['mys-1111', 'mys-2222', 'mys-3333', 'pioac-5000', 'pioac-6000', 'shooty-1111', 'shooty-us-1111'],
+            'servers' => ['shooty-1111', 'shooty-us-1111', 'pioac-5000', 'pioac-6000', 'mys-1111', 'mys-2222', 'mys-3333'],
         ],
 
         // /privacy: the privacy contact (an OVH mail redirect)
@@ -565,14 +565,14 @@ return [
             'vortex-singapore' => ['name' => 'Vortex CTF Singapore', 'host' => '51.79.163.179',  'port' => 5573, 'logTz' => 'UTC'],
             'vortex-uk'        => ['name' => 'Vortex CTF UK',        'host' => '54.37.245.45',   'port' => 5625, 'logTz' => 'UTC'],
             // clan match / inter servers: own sidebar box on /live ('live' => false)
-            'mys-1111'  => ['name' => 'MyS 1111',  'host' => 'mysick.org',   'port' => 1111, 'live' => false],
-            'mys-2222'  => ['name' => 'MyS 2222',  'host' => 'mysick.org',   'port' => 2222, 'live' => false],
-            'mys-3333'       => ['name' => 'MyS 3333',           'host' => 'mysick.org',   'port' => 3333, 'live' => false],
-            'xrd-5000'       => ['name' => 'xrd',                'host' => 'xrd.me',       'port' => 5000, 'live' => false],
-            'pioac-5000'     => ['name' => 'pioac 5000',         'host' => 'pioac.eu',     'port' => 5000, 'live' => false],
-            'pioac-6000'     => ['name' => 'pioac 6000',         'host' => 'pioac.eu',     'port' => 6000, 'live' => false],
             'shooty-1111'    => ['name' => 'shooty EU 1111',     'host' => 'shooty.me',    'port' => 1111, 'live' => false],
             'shooty-us-1111' => ['name' => 'shooty US 1111',     'host' => 'us.shooty.me', 'port' => 1111, 'live' => false],
+            'pioac-5000'     => ['name' => 'pioac 5000',         'host' => 'pioac.eu',     'port' => 5000, 'live' => false],
+            'pioac-6000'     => ['name' => 'pioac 6000',         'host' => 'pioac.eu',     'port' => 6000, 'live' => false],
+            'mys-1111'       => ['name' => 'MyS 1111',           'host' => 'mysick.org',   'port' => 1111, 'live' => false],
+            'mys-2222'       => ['name' => 'MyS 2222',           'host' => 'mysick.org',   'port' => 2222, 'live' => false],
+            'mys-3333'       => ['name' => 'MyS 3333',           'host' => 'mysick.org',   'port' => 3333, 'live' => false],
+            'xrd-5000'       => ['name' => 'xrd',                'host' => 'xrd.me',       'port' => 5000, 'live' => false],
         ],
 
         /*
@@ -661,7 +661,7 @@ return [
                 ],
                 'mys' => [
                     'webhook' => env('DISCORD_MYS_WEBHOOK'),
-                    'servers' => ['mys-1111', 'mys-2222', 'mys-3333', 'pioac-5000', 'pioac-6000', 'shooty-1111', 'shooty-us-1111'],
+                    'servers' => ['shooty-1111', 'shooty-us-1111', 'pioac-5000', 'pioac-6000', 'mys-1111', 'mys-2222', 'mys-3333'],
                     'title' => 'Inter matches – live servers',
                     'brand' => 'Inter matches',
                     // the Inter Games page (/competitive): its gold, the title, a line in the box and a button link there
