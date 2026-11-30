@@ -10,6 +10,8 @@ use Cake\ORM\Entity;
  *
  * @property string $id
  * @property string|null $name
+ * @property string|null $game_name
+ * @property string|null $clan_tag
  * @property string|null $picture
  * @property string|null $pubkey
  * @property \Cake\I18n\DateTime|null $first_seen
@@ -43,6 +45,8 @@ class Player extends Entity
      */
     protected array $_accessible = [
         'name' => true,
+        'game_name' => true,
+        'clan_tag' => true,
         'picture' => true,
         'pubkey' => true,
         'first_seen' => true,

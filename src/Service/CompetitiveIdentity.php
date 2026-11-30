@@ -42,9 +42,9 @@ class CompetitiveIdentity
         }
         if (!$found && $net !== '') {
             $onNet = $conn->execute(
-                'SELECT id, name FROM players WHERE ip LIKE ? AND cheater = 0 ORDER BY last_seen DESC LIMIT 200', [$net . '.%'])->fetchAll('assoc');
+                'SELECT id, name, game_name FROM players WHERE ip LIKE ? AND cheater = 0 ORDER BY last_seen DESC LIMIT 200', [$net . '.%'])->fetchAll('assoc');
             foreach ($onNet as $p) {
-                if ($p['name'] === $name) {
+                if ($p['name'] === $name || $p['game_name'] === $name) {
                     $found = ['key' => $p['id'], 'player_id' => $p['id'], 'how' => 'ladder name + network'];
                     break;
                 }
@@ -65,8 +65,8 @@ class CompetitiveIdentity
         }
         if (!$found && strtolower($name) !== 'unarmed') {
             $ids = $conn->execute(
-                'SELECT id FROM players WHERE name = ? AND cheater = 0 UNION SELECT player_id FROM player_aliases WHERE alias = ? LIMIT 2',
-                [$name, $name])->fetchAll('num');
+                'SELECT id FROM players WHERE (name = ? OR game_name = ?) AND cheater = 0 UNION SELECT player_id FROM player_aliases WHERE alias = ? LIMIT 2',
+                [$name, $name, $name])->fetchAll('num');
             if (count($ids) === 1) {
                 $found = ['key' => (string)$ids[0][0], 'player_id' => (string)$ids[0][0], 'how' => 'ladder name'];
             }
@@ -97,8 +97,8 @@ class CompetitiveIdentity
             $found = ['key' => $known['player_key'], 'player_id' => $known['player_id'], 'how' => $known['how']];
         } else {
             $ids = $conn->execute(
-                'SELECT id FROM players WHERE name = ? AND cheater = 0 UNION SELECT player_id FROM player_aliases WHERE alias = ? LIMIT 2',
-                [$name, $name])->fetchAll('num');
+                'SELECT id FROM players WHERE (name = ? OR game_name = ?) AND cheater = 0 UNION SELECT player_id FROM player_aliases WHERE alias = ? LIMIT 2',
+                [$name, $name, $name])->fetchAll('num');
             $found = count($ids) === 1
                 ? ['key' => (string)$ids[0][0], 'player_id' => (string)$ids[0][0], 'how' => 'ActionFPS id ' . $afpsId . ' = ladder name']
                 : ['key' => 'afps:' . $afpsId, 'player_id' => null, 'how' => 'ActionFPS id ' . $afpsId];

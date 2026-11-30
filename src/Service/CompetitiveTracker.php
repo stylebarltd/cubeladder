@@ -73,7 +73,8 @@ class CompetitiveTracker
         if (!$targets) {
             return;
         }
-        $ext = new AcExtInfoService(1.5);
+        // names as played: the identities (comp_aliases) are built on them
+        $ext = new AcExtInfoService(1.5, false);
         $result = $ext->queryMany($targets);
         // UDP drops player packets now and then: ask again when some are missing
         $retry = array_filter($targets, fn($t, $k) => !empty($result[$k]['online'])

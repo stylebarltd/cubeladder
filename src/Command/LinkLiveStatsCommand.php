@@ -87,11 +87,15 @@ class LinkLiveStatsCommand extends Command
                 }
             }
             foreach ($conn->execute(
-                'SELECT s.player_id, p.name, a.alias FROM player_stats_per_game s
+                'SELECT s.player_id, p.name, p.game_name, a.alias FROM player_stats_per_game s
                  JOIN players p ON p.id = s.player_id
                  LEFT JOIN player_aliases a ON a.player_id = s.player_id
                  WHERE s.game_id = ?', [$g['id']])->fetchAll('assoc') as $r) {
                 $ids[$r['name']] ??= $r['player_id'];
+                if ($r['game_name'] !== null) {
+                    // shown without a protected clan tag (ClanTags): runs recorded under the name as played
+                    $ids[$r['game_name']] ??= $r['player_id'];
+                }
                 if ($r['alias'] !== null) {
                     $ids[$r['alias']] ??= $r['player_id'];
                 }

@@ -63,9 +63,17 @@ class AcExtInfoService
     /** How long to wait for a server's answer to one request (seconds) */
     private float $firstReplyTimeout;
 
-    public function __construct(float $firstReplyTimeout = 1.0)
+    /**
+     * Protected clan tags (ClanTags): names of non-members come back without
+     * the tag. Off for the Inter Games tracker, which knows its players by
+     * the name as played.
+     */
+    private bool $clanTags;
+
+    public function __construct(float $firstReplyTimeout = 1.0, bool $clanTags = true)
     {
         $this->firstReplyTimeout = $firstReplyTimeout;
+        $this->clanTags = $clanTags;
     }
 
     /**
@@ -158,7 +166,17 @@ class AcExtInfoService
             unset($st);
         }
 
-        return array_map(fn($st) => $st['result'], $states);
+        $results = array_map(fn($st) => $st['result'], $states);
+        // protected clan tags: only members are shown with the tag (ClanTags)
+        try {
+            if ($this->clanTags) {
+                (new ClanTags())->live($results);
+            }
+        } catch (\Throwable $e) {
+            // no database: the names as the servers sent them
+        }
+
+        return $results;
     }
 
     private function emptyResult(string $host, int $port): array

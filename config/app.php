@@ -524,6 +524,11 @@ return [
         // enabled locally via app_local.php).
         'streakBanner' => false,
 
+        // Protected clan tags (App\Service\ClanTags): only the profiles an admin
+        // ticked as a member on their page are shown with the tag; everyone
+        // else plays on, shown without it ("ZZ|Ducky" -> "Ducky").
+        'protectedTags' => ['ZZ'],
+
         // /run: the tabs that are open (FlagRun::TABS: 'flag', 'rungun', 'qr').
         // Flag run and Run & Gun are closed for now: no tab, and the server
         // refuses their runs and boards. Add them back here to reopen.

@@ -7,6 +7,14 @@
 return [
     'Changelog' => [
         [
+            'date' => '2026-11-30',
+            'title' => 'Clan tags are for members',
+            'items' => [
+                '**The ZZ tag is shown for ZZ members only.** Playing with the tag without being in the clan changes nothing for your games, points and rank: cubeLadder just shows your name without the tag.',
+                '**New in ZZ and your tag is missing?** Tell an admin on Discord and it is back at once.',
+            ],
+        ],
+        [
             'date' => '2026-11-26',
             'title' => 'Inter Games: full line-ups only',
             'link' => '/competitive',

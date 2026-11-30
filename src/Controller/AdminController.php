@@ -29,7 +29,7 @@ class AdminController extends AppController
             return $this->redirect(['action' => 'login']);
         }
         // the duplicates form has a checkbox and buttons per row (CSRF still applies)
-        $this->FormProtection->setConfig('unlockedActions', ['pair', 'review', 'competitive', 'playerStatus', 'blacklist']);
+        $this->FormProtection->setConfig('unlockedActions', ['pair', 'review', 'competitive', 'playerStatus', 'playerClan', 'blacklist']);
     }
 
     /** bcrypt hash of the admin password: config/admin_password.php (bin/cake admin_password) */
@@ -381,6 +381,29 @@ class AdminController extends AppController
             $this->Flash->success(sprintf('Blacklisted: out of every list on the ladder. %d key(s)%s on the blacklist; rating and milestones with the next import.',
                 $listed['pubkeys'], $listed['ip'] ? ' and the IP' : ''));
         }
+
+        return $this->redirect(['controller' => 'Players', 'action' => 'view', $playerId]);
+    }
+
+    /**
+     * The "member" tick box on a player's page: may this profile carry the
+     * protected clan tag (App\Service\ClanTags)? Back to the player's page.
+     */
+    public function playerClan()
+    {
+        $this->request->allowMethod(['post']);
+        $playerId = (string)$this->request->getData('player_id');
+        $tag = (string)$this->request->getData('tag');
+        $member = (bool)$this->request->getData('member');
+        if (!$this->fetchTable('Players')->exists(['id' => $playerId]) || !in_array($tag, \App\Service\ClanTags::tags(), true)) {
+            $this->Flash->error('No such player or tag.');
+
+            return $this->redirect(['action' => 'blacklist']);
+        }
+        $shown = (new \App\Service\ClanTags())->setMember($playerId, $member ? $tag : null);
+        $this->Flash->success($member
+            ? sprintf('%s member: shown as %s.', $tag, $shown)
+            : sprintf('Not a %s member: shown as %s, on the ladder as before.', $tag, $shown));
 
         return $this->redirect(['controller' => 'Players', 'action' => 'view', $playerId]);
     }

@@ -67,6 +67,7 @@ class AcLogParser
     // Caches
     protected array $playersCache = [];         // name => id
     protected array $pubkeyCache = [];          // pubkey => id
+    protected ?\App\Service\ClanTags $clanTags = null;
     protected array $mapsCache = [];            // name => entity
     protected array $geoCache = [];             // ip => iso2
     protected array $statsBuffer = [];          // "gameId:playerId" => stats array
@@ -1428,9 +1429,16 @@ class AcLogParser
     protected function preloadPlayerCache(): void
     {
         // load id & pubkey & name for quick lookups
-        foreach ($this->Players->find()->select(['id','name','pubkey']) as $p) {
+        $played = [];
+        foreach ($this->Players->find()->select(['id','name','game_name','pubkey']) as $p) {
             $this->playersCache[$p->name] = $p->id;
             if (!empty($p->pubkey)) $this->pubkeyCache[$p->pubkey] = $p->id;
+            if (!empty($p->game_name)) $played[$p->game_name] = $p->id;
+        }
+        // shown without a protected clan tag (ClanTags): the logs still have the
+        // name as played. A profile that really has that name goes first.
+        foreach ($played as $name => $id) {
+            $this->playersCache[$name] ??= $id;
         }
         // every earlier key too: a second PC, or a merged profile
         foreach (ConnectionManager::get('default')->execute('SELECT pubkey, player_id FROM player_pubkeys')->fetchAll('assoc') as $k) {
@@ -1451,6 +1459,23 @@ class AcLogParser
             'INSERT INTO player_pubkeys (pubkey, player_id, first_seen, last_seen) VALUES (?, ?, ?, ?)
              ON DUPLICATE KEY UPDATE player_id = VALUES(player_id), last_seen = GREATEST(COALESCE(last_seen, VALUES(last_seen)), VALUES(last_seen))',
             [$pubkey, $playerId, $now->format('Y-m-d H:i:s'), $now->format('Y-m-d H:i:s')]);
+    }
+
+    protected function clanTags(): \App\Service\ClanTags
+    {
+        return $this->clanTags ??= new \App\Service\ClanTags();
+    }
+
+    /**
+     * players.name is the name the site shows: the name as played, without a
+     * protected clan tag unless the profile is a member (App\Service\ClanTags).
+     * game_name keeps the name as played while the two differ.
+     */
+    protected function setShownName($player, string $name): void
+    {
+        $shown = \App\Service\ClanTags::shown($name, $player->clan_tag);
+        $player->name = $shown;
+        $player->game_name = $shown === $name ? null : $name;
     }
 
     protected function getPlayerIdByNameCached(string $name): ?string
@@ -1475,7 +1500,7 @@ class AcLogParser
                 !$player->last_seen ||
                 $now->getTimestamp() >= $player->last_seen->getTimestamp()
             ) {
-                $player->name = $name;
+                $this->setShownName($player, $name);
                 $player->ip = $ip;
                 $player->last_seen = $now;
                 $this->Players->save($player);
@@ -1501,8 +1526,8 @@ class AcLogParser
         if ($pubkey) {
             $existing = $this->Players->find()
                 ->where([
-                    'name' => $name,
-                    'OR' => [['pubkey IS' => null], ['pubkey' => '']],
+                    ['OR' => [['name' => $name], ['game_name' => $name]]],
+                    ['OR' => [['pubkey IS' => null], ['pubkey' => '']]],
                 ])
                 ->first();
 
@@ -1548,7 +1573,7 @@ class AcLogParser
             $existing = $this->Players->find()
                 ->where(function ($exp) use ($name, $net) {
                     return $exp
-                        ->eq('name', $name)
+                        ->add(['OR' => [['name' => $name], ['game_name' => $name]]])
                         ->like('ip', $net . '.%');
                 })
                 ->order(['last_seen' => 'DESC'])
@@ -1578,7 +1603,10 @@ class AcLogParser
 
         // 2) Create new player
         $player = $this->Players->newEmptyEntity();
-        $player->name = $name;
+        // a protected clan tag only for a member: a new profile is one when a
+        // member profile has exactly this name (same player, new key)
+        $player->clan_tag = $this->clanTags()->memberTagFor($name);
+        $this->setShownName($player, $name);
         $player->pubkey = $pubkey;
         $player->ip = $ip;
         $player->country = $this->ipToCountryCached($ip);

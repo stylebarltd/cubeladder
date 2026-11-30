@@ -256,6 +256,22 @@ endif;
                                     onclick="return confirm('Put <?= h(addslashes((string)$player->name)) ?> back on the ladder?')"><i class="fa-solid fa-rotate-left mr-1"></i>Undo</button>
                         <?php endif; ?>
                     <?= $this->Form->end() ?>
+                    <?php
+                    // protected clan tag (App\Service\ClanTags): only a member is shown with it
+                    $clanTag = $player->clan_tag ?: \App\Service\ClanTags::tagOf((string)($player->game_name ?? $player->name));
+                    if ($clanTag): ?>
+                        <?= $this->Form->create(null, ['url' => ['controller' => 'Admin', 'action' => 'playerClan'], 'class' => 'mt-3 flex flex-wrap items-center gap-2 border-t border-white/10 pt-3']) ?>
+                            <input type="hidden" name="player_id" value="<?= h($player->id) ?>">
+                            <input type="hidden" name="tag" value="<?= h($clanTag) ?>">
+                            <label class="flex items-center gap-1.5 text-xs text-zinc-300" title="Only members are shown with the <?= h($clanTag) ?> tag; everyone else keeps playing, shown without it">
+                                <input type="checkbox" name="member" value="1" class="accent-red-600" <?= $player->clan_tag ? 'checked' : '' ?> onchange="this.form.submit()">
+                                <?= h($clanTag) ?> member
+                            </label>
+                            <?php if ($player->game_name): ?>
+                                <span class="text-xs text-zinc-400">plays as <b class="text-zinc-200"><?= h($player->game_name) ?></b>, shown without the tag</span>
+                            <?php endif; ?>
+                        <?= $this->Form->end() ?>
+                    <?php endif; ?>
                 </div>
             <?php endif; ?>
         </div>

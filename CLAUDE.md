@@ -79,6 +79,11 @@ merge players, mark a game inaccurate. Read the source before running one.
   'untracked' (track = 0, locked) or 'blacklisted' (cheater = 1 + track = 0, locked, pubkeys in `blacklist`).
   `bin/cake blacklist` after ProcessLogs blacklists any profile with a listed pubkey; a listed IP only reports
   matches for the admin to decide (IPs are shared). Filters still use `track`/`cheater`, nothing else to check.
+- **Protected clan tags** (`src/Service/ClanTags.php`, `Ladder.protectedTags`, today `ZZ`): `players.name` is the name the
+  site shows, without the tag unless the admin ticked "ZZ member" on the player's page (`players.clan_tag`);
+  `players.game_name` keeps the name as played while the two differ, and every lookup by in-game name must check both.
+  Live names lose the tag in `AcExtInfoService` unless a member profile has exactly that name; the Inter Games tracker
+  gets the names as played. `bin/cake clan_tags` lists members and re-applies the rule.
 - **PHPUnit doesn't run** (checked 2026-10-19): the test bootstrap migrates the SQLite
   test DB and fails in `CreateWebVisits` ("no such table: main.players"). Verify
   changes in the browser until that's fixed.
