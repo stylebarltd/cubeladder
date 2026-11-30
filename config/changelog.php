@@ -8,6 +8,14 @@ return [
     'Changelog' => [
         [
             'date' => '2026-11-30',
+            'title' => 'New match server: shooty.me',
+            'link' => '/live',
+            'items' => [
+                '**shooty.me 1111** is on /live with the match servers and in the Inter matches Discord feed, and its games count for the Inter Matches Ladder.',
+            ],
+        ],
+        [
+            'date' => '2026-11-30',
             'title' => 'Clan tags are for members',
             'items' => [
                 '**The ZZ tag is shown for ZZ members only.** Playing with the tag without being in the clan changes nothing for your games, points and rank: cubeLadder just shows your name without the tag.',
