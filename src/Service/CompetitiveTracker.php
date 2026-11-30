@@ -34,10 +34,10 @@ use Cake\Utility\Text;
  *
  * Players are names + the first three parts of their IP (CompetitiveIdentity).
  *
- * While a game that started with even teams runs, a message in the cubeLadder
- * on-air channel (Ladder.competitive.onair_webhook, default the "cubeladder"
- * live feed's webhook) links to it on the live page; it is deleted when the
- * game ends.
+ * While a game that started with even teams runs, a message in the on-air
+ * channels links to it on the live page; it is deleted when the game ends.
+ * The channels: Ladder.competitive.onair_webhook (default the "cubeladder"
+ * live feed's webhook) and the "competitive" live feed's webhook.
  */
 class CompetitiveTracker
 {
@@ -143,14 +143,14 @@ class CompetitiveTracker
     private function announce(string $key, array &$game, array $s): void
     {
         $minutes = (int)(Configure::read('Ladder.competitive.minutes') ?? 15);
-        if (!empty($game['onair_id']) || !empty($game['onair_tried']) || $game['start']['CLA'] < 2
+        if (!empty($game['onair_ids']) || !empty($game['onair_id']) || !empty($game['onair_tried']) || $game['start']['CLA'] < 2
             || $game['first_min'] !== $minutes || (int)$s['minremain'] === 0
             || !in_array($game['mode'], self::MODES, true)) {
             return;
         }
         $game['onair_tried'] = true; // once per game, also when Discord fails
-        $webhook = $this->onAirWebhook();
-        if (!$webhook) {
+        $webhooks = $this->onAirWebhooks();
+        if (!$webhooks) {
             return;
         }
         $site = rtrim((string)(Configure::read('Ladder.discord.site') ?: 'https://cubeladder.ovh'), '/');
@@ -168,38 +168,62 @@ class CompetitiveTracker
 [▶ Watch now](%s/live#%s)",
             $serverName, $game['start']['CLA'], $game['start']['RVSF'], $s['map'], AcExtInfoService::MODES[$game['mode']] ?? '',
             implode(', ', $names['CLA']) ?: '–', implode(', ', $names['RVSF']) ?: '–', $site, rawurlencode($key));
-        try {
-            $res = (new \Cake\Http\Client(['timeout' => 5]))->post($webhook . '?wait=true', json_encode([
-                'username' => 'cubeLadder Live',
-                'content' => $text,
-                'allowed_mentions' => ['parse' => []],
-            ]), ['type' => 'json']);
-            if ($res->isOk()) {
-                $game['onair_id'] = (string)($res->getJson()['id'] ?? '');
-            } else {
-                \Cake\Log\Log::warning('competitive: on-air message failed: HTTP ' . $res->getStatusCode());
+        // one message per channel; onair_ids: channel => message id
+        foreach ($webhooks as $channel => $webhook) {
+            try {
+                $res = (new \Cake\Http\Client(['timeout' => 5]))->post($webhook . '?wait=true', json_encode([
+                    'username' => 'cubeLadder Live',
+                    'content' => $text,
+                    'allowed_mentions' => ['parse' => []],
+                ]), ['type' => 'json']);
+                if ($res->isOk()) {
+                    $game['onair_ids'][$channel] = (string)($res->getJson()['id'] ?? '');
+                } else {
+                    \Cake\Log\Log::warning('competitive: on-air message (' . $channel . ') failed: HTTP ' . $res->getStatusCode());
+                }
+            } catch (\Throwable $e) {
+                \Cake\Log\Log::warning('competitive: on-air message (' . $channel . ') failed: ' . $e->getMessage());
             }
-        } catch (\Throwable $e) {
-            \Cake\Log\Log::warning('competitive: on-air message failed: ' . $e->getMessage());
         }
     }
 
-    private function deleteOnAir(string $id): void
+    /** @param array<string, string> $ids channel => message id */
+    private function deleteOnAir(array $ids): void
     {
-        $webhook = $this->onAirWebhook();
-        if (!$webhook || $id === '') {
-            return;
-        }
-        try {
-            (new \Cake\Http\Client(['timeout' => 5]))->delete($webhook . '/messages/' . $id);
-        } catch (\Throwable $e) {
-            \Cake\Log\Log::warning('competitive: deleting the on-air message failed: ' . $e->getMessage());
+        $webhooks = $this->onAirWebhooks();
+        foreach ($ids as $channel => $id) {
+            $webhook = $webhooks[$channel] ?? null;
+            if (!$webhook || (string)$id === '') {
+                continue;
+            }
+            try {
+                (new \Cake\Http\Client(['timeout' => 5]))->delete($webhook . '/messages/' . $id);
+            } catch (\Throwable $e) {
+                \Cake\Log\Log::warning('competitive: deleting the on-air message (' . $channel . ') failed: ' . $e->getMessage());
+            }
         }
     }
 
-    private function onAirWebhook(): ?string
+    /**
+     * The on-air channels: 'onair' (Ladder.competitive.onair_webhook, default
+     * the "cubeladder" live feed's webhook) and 'competitive' (that live
+     * feed's webhook), each only when set and only once.
+     *
+     * @return array<string, string> channel => webhook URL
+     */
+    private function onAirWebhooks(): array
     {
-        return Configure::read('Ladder.competitive.onair_webhook') ?: (Configure::read('Ladder.discord.feeds.cubeladder.webhook') ?: null);
+        $out = [];
+        $main = Configure::read('Ladder.competitive.onair_webhook') ?: Configure::read('Ladder.discord.feeds.cubeladder.webhook');
+        if ($main) {
+            $out['onair'] = (string)$main;
+        }
+        $comp = Configure::read('Ladder.discord.feeds.competitive.webhook');
+        if ($comp && !in_array((string)$comp, $out, true)) {
+            $out['competitive'] = (string)$comp;
+        }
+
+        return $out;
     }
 
     /** Adds one poll to the running game */
@@ -269,8 +293,10 @@ class CompetitiveTracker
      */
     private function finish(string $server, array $game, string $how): void
     {
-        if (!empty($game['onair_id'])) {
-            $this->deleteOnAir((string)$game['onair_id']);
+        // onair_id: a game announced before there were several channels
+        $onAir = (array)($game['onair_ids'] ?? []) + (!empty($game['onair_id']) ? ['onair' => (string)$game['onair_id']] : []);
+        if ($onAir) {
+            $this->deleteOnAir($onAir);
         }
         $modeCode = AcExtInfoService::MODE_CODES[$game['mode']] ?? null;
         $size = (int)$game['start']['CLA'];
