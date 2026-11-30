@@ -177,7 +177,10 @@ class DiscordLiveCommand extends Command
 
         $configs = ['default' => $base];
         foreach ($feeds as $name => $feed) {
-            $cfg = (array)$feed + $base;
+            // 'like' => another feed: the same posts in one more channel (own webhook, own state)
+            $like = isset($feed['like']) ? (array)($feeds[$feed['like']] ?? []) : [];
+            unset($like['state'], $like['webhook']);
+            $cfg = (array)$feed + $like + $base;
             // never share the default feed's state file
             if (empty($feed['state'])) {
                 $cfg['state'] = TMP . 'discord_live_' . $name . '.json';

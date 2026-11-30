@@ -651,7 +651,8 @@ return [
              * Additional channels. Every feed inherits all settings above
              * and overrides what it needs – at least `webhook` (its own
              * channel) and usually `servers`. A feed without a webhook is
-             * skipped. State files are kept apart automatically.
+             * skipped. State files are kept apart automatically. 'like' =>
+             * another feed's key takes that feed's settings instead.
              */
             'feeds' => [
                 // second channel with the same ladder servers as the default feed
@@ -677,6 +678,11 @@ return [
                     // a box only for servers being played on; every server's status as a line in the top box
                     'on_air' => true,
                     'status_list' => true,
+                ],
+                // the same posts as 'mys' in one more channel ('like')
+                'competitive' => [
+                    'webhook' => env('DISCORD_COMPETITIVE_WEBHOOK'),
+                    'like' => 'mys',
                 ],
             ],
 
