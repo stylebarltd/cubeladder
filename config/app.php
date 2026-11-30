@@ -539,7 +539,7 @@ return [
         'competitive' => [
             'public' => true,
             // the clan match servers whose games count (CompetitiveTracker)
-            'servers' => ['mys-1111', 'mys-2222', 'mys-3333', 'pioac-5000', 'pioac-6000', 'shooty-1111'],
+            'servers' => ['mys-1111', 'mys-2222', 'mys-3333', 'pioac-5000', 'pioac-6000', 'shooty-1111', 'shooty-us-1111'],
         ],
 
         // /privacy: the privacy contact (an OVH mail redirect)
@@ -571,7 +571,8 @@ return [
             'xrd-5000'       => ['name' => 'xrd',                'host' => 'xrd.me',       'port' => 5000, 'live' => false],
             'pioac-5000'     => ['name' => 'pioac 5000',         'host' => 'pioac.eu',     'port' => 5000, 'live' => false],
             'pioac-6000'     => ['name' => 'pioac 6000',         'host' => 'pioac.eu',     'port' => 6000, 'live' => false],
-            'shooty-1111'    => ['name' => 'shooty 1111',        'host' => 'shooty.me',    'port' => 1111, 'live' => false],
+            'shooty-1111'    => ['name' => 'shooty EU 1111',     'host' => 'shooty.me',    'port' => 1111, 'live' => false],
+            'shooty-us-1111' => ['name' => 'shooty US 1111',     'host' => 'us.shooty.me', 'port' => 1111, 'live' => false],
         ],
 
         /*
@@ -659,7 +660,7 @@ return [
                 ],
                 'mys' => [
                     'webhook' => env('DISCORD_MYS_WEBHOOK'),
-                    'servers' => ['mys-1111', 'mys-2222', 'mys-3333', 'pioac-5000', 'pioac-6000', 'shooty-1111'],
+                    'servers' => ['mys-1111', 'mys-2222', 'mys-3333', 'pioac-5000', 'pioac-6000', 'shooty-1111', 'shooty-us-1111'],
                     'title' => 'Inter matches – live servers',
                     'brand' => 'Inter matches',
                     // the Inter Games page (/competitive): its gold, the title, a line in the box and a button link there

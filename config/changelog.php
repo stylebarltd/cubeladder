@@ -8,10 +8,10 @@ return [
     'Changelog' => [
         [
             'date' => '2026-11-30',
-            'title' => 'New match server: shooty.me',
+            'title' => 'New match servers: shooty.me',
             'link' => '/live',
             'items' => [
-                '**shooty.me 1111** is on /live with the match servers and in the Inter matches Discord feed, and its games count for the Inter Matches Ladder.',
+                '**shooty.me 1111 (EU) and us.shooty.me 1111 (US)** are on /live with the match servers and in the Inter matches Discord feed, and their games count for the Inter Matches Ladder.',
             ],
         ],
         [
