@@ -94,8 +94,8 @@ $mobileStats = array_unique(isset($stats['rating']) ? ['points', 'rating', $sort
                     ?>
                     <tr class="border-b border-white/5 hover:bg-white/5 <?= $rank === 1 ? 'bg-yellow-400/10' : '' ?>">
                         <td class="px-1.5 py-2 sm:px-2 text-right text-base font-extrabold <?= $rank <= 3 ? 'text-yellow-300' : 'text-zinc-500' ?>"><?= $rank ?></td>
-                        <!-- QR hunt name colour: the cell, strong on the left, faded out to the right -->
-                        <td class="px-1.5 py-2 sm:px-2"<?= !empty($nameStyle['frame']) ? ' style="' . h(\App\Service\QrHunt::nameCellCss($nameStyle['frame'])) . '"' : '' ?>>
+                        <!-- QR hunt name colour: the cell, rounded and strong on the left, faded out to the right -->
+                        <td class="px-1.5 py-2 sm:px-2"<?= !empty($nameStyle['frame']) ? ' style="' . h(\App\Service\QrHunt::nameCellCss($nameStyle['frame'], true)) . '"' : '' ?>>
                             <div class="flex items-center gap-3 min-w-0">
                                 <img src="<?= $this->Layout->playerPicture($player) ?>" alt=""
                                      class="hidden h-9 w-9 shrink-0 rounded-full object-cover sm:block md:h-10 md:w-10">

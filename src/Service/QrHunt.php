@@ -197,12 +197,16 @@ class QrHunt
         return "linear-gradient(to right, rgba($c, .55), rgba($c, .18) 45%, rgba($c, 0) 85%)";
     }
 
-    /** Inline CSS for nameFill() on an element without a background picture of its own; '' for none */
-    public static function nameCellCss(?array $rgb): string
+    /**
+     * Inline CSS for nameFill() on an element without a background picture of
+     * its own; '' for none. $round: rounded corners on the left, for a table
+     * cell (rows and cards bring their own).
+     */
+    public static function nameCellCss(?array $rgb, bool $round = false): string
     {
         $fill = self::nameFill($rgb);
 
-        return $fill ? "background-image: $fill;" : '';
+        return $fill ? "background-image: $fill;" . ($round ? ' border-radius: 6px 0 0 6px;' : '') : '';
     }
 
     /**

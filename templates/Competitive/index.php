@@ -47,8 +47,9 @@ $nameLink = function (array $r, string $class = '') use ($name, $profiles): stri
     return $html . (!empty($style['gold']) ? $this->element('qr_gold_badge') : '');
 };
 // style attribute of the table cell or card with a player's name: their QR hunt name colour, strong on the left, faded out to the right
-$nameCell = function (array $r) use ($profiles): string {
-    $css = QrHunt::nameCellCss($profiles['styles'][(string)$r['player_id']]['frame'] ?? null);
+// ($round: a table cell, which has no rounded corners of its own)
+$nameCell = function (array $r, bool $round = false) use ($profiles): string {
+    $css = QrHunt::nameCellCss($profiles['styles'][(string)$r['player_id']]['frame'] ?? null, $round);
 
     return $css ? ' style="' . h($css) . '"' : '';
 };
@@ -454,7 +455,7 @@ $metals = [['1st place', 'text-yellow-300', 'border-t-yellow-300', 'ring-yellow-
                         <?php endif; ?>
                         <tr class="border-b border-white/5 hover:bg-white/5 <?= $you ? 'bg-blue-500/10' : '' ?>">
                             <td class="px-1.5 py-2 text-right text-base font-extrabold text-zinc-400 sm:px-2"><?= $rank ?></td>
-                            <td class="px-1.5 py-2 sm:px-2"<?= $nameCell($r) ?>>
+                            <td class="px-1.5 py-2 sm:px-2"<?= $nameCell($r, true) ?>>
                                 <div class="flex min-w-0 items-center gap-3">
                                     <img src="<?= $pic($r) ?>" alt="" class="hidden h-9 w-9 shrink-0 rounded-full object-cover sm:block">
                                     <div class="min-w-0">
