@@ -30,7 +30,8 @@ $pic = fn(array $r) => $this->Layout->playerPicture((object)['picture' => $r['pi
 $num = fn($v, int $d = 1) => rtrim(rtrim(number_format((float)$v, $d), '0'), '.');
 $signed = fn(float $v, int $d = 1) => ($v >= 0 ? '+' : '&minus;') . number_format(abs($v), $d);
 
-// a player's name as on the All Time Ranking: hover card, QR hunt name frame, gold badge, flag
+// a player's name as on the All Time Ranking: hover card, flag, gold badge (QR hunt).
+// The QR hunt name colour fills the cell or card around it: $nameCell
 $nameLink = function (array $r, string $class = '') use ($name, $profiles): string {
     $style = $profiles['styles'][(string)$r['player_id']] ?? null;
     if (!$r['player_id']) {
@@ -38,15 +39,18 @@ $nameLink = function (array $r, string $class = '') use ($name, $profiles): stri
     }
     $html = $this->Html->link(h($name($r)), ['controller' => 'Players', 'action' => 'view', $r['player_id']], [
         'escape' => false,
-        'class' => 'truncate font-semibold hover:text-blue-300 ' . $class . (!empty($style['frame']) ? ' rounded-md border-2 px-1.5' : ''),
-        'style' => QrHunt::nameFrameCss($style['frame'] ?? null) ?: null,
+        'class' => 'truncate font-semibold hover:text-blue-300 ' . $class,
         'data-hover-card' => '/players/hover-card/' . $r['player_id'],
     ]);
-    if (!empty($style['gold'])) {
-        $html .= $this->element('qr_gold_badge');
-    }
+    $html .= $r['country'] ? '<span class="shrink-0">' . $this->Layout->flag($r['country']) . '</span>' : '';
 
-    return $html . ($r['country'] ? '<span class="shrink-0">' . $this->Layout->flag($r['country']) . '</span>' : '');
+    return $html . (!empty($style['gold']) ? $this->element('qr_gold_badge') : '');
+};
+// style attribute of the table cell or card with a player's name: their QR hunt name colour, strong on the left, faded out to the right
+$nameCell = function (array $r) use ($profiles): string {
+    $css = QrHunt::nameCellCss($profiles['styles'][(string)$r['player_id']]['frame'] ?? null);
+
+    return $css ? ' style="' . h($css) . '"' : '';
 };
 // archetype, last week's achievements and player type, as on the All Time Ranking
 $badges = function (array $r) use ($profiles): string {
@@ -146,7 +150,7 @@ $metals = [['1st place', 'text-yellow-300', 'border-t-yellow-300', 'ring-yellow-
     <?php if ($leaders): ?>
         <section aria-label="Stat leaders" class="grid gap-3 [grid-template-columns:repeat(auto-fit,minmax(min(190px,100%),1fr))]">
             <?php foreach ($leaders as [$title, [$r, $v], $fmt, $unit, $color]): ?>
-                <div class="flex flex-col gap-2 rounded-xl border border-white/10 px-4 py-3">
+                <div class="flex flex-col gap-2 rounded-xl border border-white/10 px-4 py-3"<?= $nameCell($r) ?>>
                     <span class="truncate text-[11px] uppercase tracking-widest text-zinc-400"><?= h($title) ?></span>
                     <div class="flex items-baseline gap-2">
                         <span class="text-2xl font-extrabold leading-none <?= $color ?>"><?= $fmt($v) ?></span>
@@ -357,7 +361,7 @@ $metals = [['1st place', 'text-yellow-300', 'border-t-yellow-300', 'ring-yellow-
                 $d = $delta($r);
                 $g = max(1, (int)$r['games']);
                 $you = $viewer && $r['player_id'] === $viewer; ?>
-                <article class="relative flex flex-col gap-4 overflow-hidden rounded-xl border border-white/10 border-t-[3px] <?= $border ?> <?= $you ? 'bg-blue-500/10' : 'bg-black/50' ?> p-5">
+                <article class="relative flex flex-col gap-4 overflow-hidden rounded-xl border border-white/10 border-t-[3px] <?= $border ?> <?= $you ? 'bg-blue-500/10' : 'bg-black/50' ?> p-5"<?= $nameCell($r) ?>>
                     <div aria-hidden="true" class="pointer-events-none absolute -top-5 right-3 text-[150px] font-extrabold leading-none opacity-[0.12] <?= $text ?>"><?= $i + 1 ?></div>
                     <div class="relative flex items-center gap-3.5">
                         <img src="<?= $pic($r) ?>" alt="" class="h-16 w-16 shrink-0 rounded-full object-cover ring-2 ring-offset-2 ring-offset-zinc-950 <?= $ring ?>">
@@ -450,7 +454,7 @@ $metals = [['1st place', 'text-yellow-300', 'border-t-yellow-300', 'ring-yellow-
                         <?php endif; ?>
                         <tr class="border-b border-white/5 hover:bg-white/5 <?= $you ? 'bg-blue-500/10' : '' ?>">
                             <td class="px-1.5 py-2 text-right text-base font-extrabold text-zinc-400 sm:px-2"><?= $rank ?></td>
-                            <td class="px-1.5 py-2 sm:px-2">
+                            <td class="px-1.5 py-2 sm:px-2"<?= $nameCell($r) ?>>
                                 <div class="flex min-w-0 items-center gap-3">
                                     <img src="<?= $pic($r) ?>" alt="" class="hidden h-9 w-9 shrink-0 rounded-full object-cover sm:block">
                                     <div class="min-w-0">
@@ -498,7 +502,7 @@ $metals = [['1st place', 'text-yellow-300', 'border-t-yellow-300', 'ring-yellow-
 
     <!-- Provisional -->
     <?php if ($provisional):
-        $provCard = function (array $r) use ($pic, $nameLink, $minGames): string {
+        $provCard = function (array $r) use ($pic, $nameLink, $nameCell, $minGames): string {
             $g = (int)$r['games'];
             $left = $minGames - $g;
             $segments = '';
@@ -506,7 +510,7 @@ $metals = [['1st place', 'text-yellow-300', 'border-t-yellow-300', 'ring-yellow-
                 $segments .= '<span class="flex-1 rounded-sm ' . ($s < $g ? 'bg-blue-500' : 'bg-white/10') . '"></span>';
             }
 
-            return '<div class="flex flex-col gap-2.5 rounded-lg border border-white/10 bg-black/50 px-3.5 py-3">'
+            return '<div class="flex flex-col gap-2.5 rounded-lg border border-white/10 bg-black/50 px-3.5 py-3"' . $nameCell($r) . '>'
                 . '<div class="flex min-w-0 items-center gap-2.5"><img src="' . $pic($r) . '" alt="" class="h-7 w-7 shrink-0 rounded-full object-cover">'
                 . '<span class="flex min-w-0 flex-1 items-center gap-1.5">' . $nameLink($r) . '</span>'
                 . '<span class="font-bold text-amber-300/80">' . (int)round((float)$r['rating']) . '</span></div>'

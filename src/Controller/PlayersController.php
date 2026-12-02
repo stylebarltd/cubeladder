@@ -1396,7 +1396,7 @@ $gamesDataGlobal = [];        // games inside lastGameIds
     }
 
     /**
-     * POST /players/name-color: the frame around the player's name (QR hunt, 8 points).
+     * POST /players/name-color: the colour behind the player's name (QR hunt, 8 points).
      */
     public function nameColor()
     {
@@ -1414,7 +1414,7 @@ $gamesDataGlobal = [];        // games inside lastGameIds
         $color = (string)$this->request->getData('name_color');
         $color = isset(\App\Service\QrHunt::NAME_COLORS[$color]) ? $color : null;
         $hunt->saveProfile((string)$player->id, ['name_color' => $color]);
-        $this->Flash->success($color ? 'Your name has its frame now.' : 'Your name frame is removed.');
+        $this->Flash->success($color ? 'Your name has its colour now.' : 'Your name colour is removed.');
 
         return $this->redirect(['action' => 'profile', '#' => 'unlocks']);
     }

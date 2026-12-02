@@ -81,23 +81,24 @@ $archetypeColor = match ($archetype) {
 
     <!-- player panel on the most played map -->
     <div class="relative overflow-hidden rounded-xl border border-white/10 bg-cover bg-center"
-         style="background-image: linear-gradient(to right, rgba(11,18,34,1) 35%, rgba(11,18,34,.75) 65%, rgba(11,18,34,.35)), url('<?= h($bg) ?>');">
+         style="background-image: <?= ($fill = \App\Service\QrHunt::nameFill($nameStyle['frame'] ?? null)) ? h($fill) . ', ' : '' ?>linear-gradient(to right, rgba(11,18,34,1) 35%, rgba(11,18,34,.75) 65%, rgba(11,18,34,.35)), url('<?= h($bg) ?>');">
         <div class="flex items-center gap-3 p-3">
             <img src="<?= $this->Layout->playerPicture($player) ?>" alt=""
                  class="h-16 w-16 shrink-0 rounded-full object-cover ring-[3px] <?= $tier ? 'ring-yellow-400/80' : 'ring-blue-400/60' ?>">
             <div class="min-w-0 flex-1">
                 <div class="flex min-w-0 items-center gap-1.5">
-                    <div class="truncate text-xl font-extrabold leading-tight <?= !empty($nameStyle['frame']) ? 'rounded-md border-2 px-1.5' : '' ?>"
-                         <?= !empty($nameStyle['frame']) ? 'style="' . h(\App\Service\QrHunt::nameFrameCss($nameStyle['frame'])) . '"' : '' ?>><?= h($player->name) ?></div>
+                    <div class="truncate text-xl font-extrabold leading-tight"><?= h($player->name) ?></div>
+                    <span class="shrink-0"><?= $this->Layout->flag($player->country) ?></span>
                     <?php if (!empty($nameStyle['gold'])): ?><?= $this->element('qr_gold_badge') ?><?php endif; ?>
                 </div>
                 <div class="mt-0.5 text-[11px] text-zinc-300">
-                    <?= $this->Layout->flag($player->country) ?>
                     <?php if ($subtitle !== null): ?>
-                        &middot; <?= h($subtitle) ?>
+                        <?= h($subtitle) ?>
                     <?php else: ?>
-                        <?= !empty($progress['hours']) ? ' · ' . number_format((float)$progress['hours']) . ' h played' : '' ?>
-                        <?= !empty($progress['games']) ? ' · ' . number_format((int)$progress['games']) . ' games' : '' ?>
+                        <?= implode(' · ', array_filter([
+                            !empty($progress['hours']) ? number_format((float)$progress['hours']) . ' h played' : null,
+                            !empty($progress['games']) ? number_format((int)$progress['games']) . ' games' : null,
+                        ])) ?>
                     <?php endif; ?>
                 </div>
                 <?php if (!empty($weapons['choice'])): ?>

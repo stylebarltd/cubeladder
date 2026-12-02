@@ -194,7 +194,8 @@ shuffle($playerImages);
                                 $medals = $achievementPlayers[$player->player_id] ?? [];
                                 $nameStyle = $nameStyles[(string)$player->player_id] ?? null;
                                 ?>
-                                <div class="flex items-start gap-3 py-2">
+                                <!-- QR hunt name colour: the row, strong on the left, faded out to the right -->
+                                <div class="flex items-start gap-3 py-2 <?= !empty($nameStyle['frame']) ? 'rounded-md' : '' ?>"<?= !empty($nameStyle['frame']) ? ' style="' . h(\App\Service\QrHunt::nameCellCss($nameStyle['frame'])) . '"' : '' ?>>
 
                                     <div class="w-6 text-center font-bold pt-1
                                                 <?= $rank <= 3 ? 'text-yellow-400' : 'text-zinc-500' ?>">
@@ -211,8 +212,7 @@ shuffle($playerImages);
                                         <!-- Name with the record-game weapon(s) right next to it -->
                                         <div class="flex items-center flex-wrap gap-x-2 gap-y-0.5">
                                             <span class="font-semibold truncate">
-                                                <?= $this->Html->link($player->name, ['controller' => 'Players', 'action' => 'view', $player->player_id], ['class' => 'hover:text-blue-400' . (!empty($nameStyle['frame']) ? ' rounded-md border-2 px-1.5' : ''),
-                                                    'style' => \App\Service\QrHunt::nameFrameCss($nameStyle['frame'] ?? null) ?: null, 'data-hover-card' => '/players/hover-card/' . $player->player_id]) ?>
+                                                <?= $this->Html->link($player->name, ['controller' => 'Players', 'action' => 'view', $player->player_id], ['class' => 'hover:text-blue-400', 'data-hover-card' => '/players/hover-card/' . $player->player_id]) ?>
                                                 <?= $this->Layout->flag($player->country) ?>
                                             </span>
                                             <?php if (!empty($nameStyle['gold'])): ?><?= $this->element('qr_gold_badge') ?><?php endif; ?>

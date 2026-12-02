@@ -114,16 +114,14 @@
                                 <?= $this->Form->create(null, ['url' => ['controller' => 'Players', 'action' => 'nameColor'], 'class' => 'mt-3 space-y-3']) ?>
                                     <?php $this->Form->unlockField('name_color'); // hand-written inputs (swatches), CSRF still applies ?>
                                     <div class="flex flex-wrap gap-2">
-                                        <?php foreach (['' => ['No frame', null]] + \App\Service\QrHunt::NAME_COLORS as $nk => [$label, $rgb]): ?>
+                                        <?php foreach (['' => ['No colour', null]] + \App\Service\QrHunt::NAME_COLORS as $nk => [$label, $rgb]): ?>
                                             <label class="cursor-pointer" title="<?= h($label) ?>">
                                                 <input type="radio" name="name_color" value="<?= h((string)$nk) ?>" class="peer sr-only" <?= (string)($profile['name_color'] ?? '') === (string)$nk ? 'checked' : '' ?>>
-                                                <span class="flex h-11 items-center rounded-lg bg-zinc-950 px-2 ring-2 ring-transparent ring-offset-2 ring-offset-zinc-900 peer-checked:ring-white">
-                                                    <span class="rounded-md border-2 border-transparent px-1.5 text-sm font-semibold" style="<?= \App\Service\QrHunt::nameFrameCss($rgb) ?>"><?= h($player->name) ?></span>
-                                                </span>
+                                                <span class="flex h-11 items-center rounded-lg bg-zinc-950 px-3 text-sm font-semibold ring-2 ring-transparent ring-offset-2 ring-offset-zinc-900 peer-checked:ring-white" style="<?= h(\App\Service\QrHunt::nameCellCss($rgb)) ?>"><?= h($player->name) ?></span>
                                             </label>
                                         <?php endforeach; ?>
                                     </div>
-                                    <button type="submit" class="rounded-lg bg-yellow-400 px-4 py-2 text-sm font-semibold text-black hover:bg-yellow-300 transition">Save frame</button>
+                                    <button type="submit" class="rounded-lg bg-yellow-400 px-4 py-2 text-sm font-semibold text-black hover:bg-yellow-300 transition">Save colour</button>
                                 <?= $this->Form->end() ?>
                             <?php elseif ($open && $key === 'banner'): ?>
                                 <?= $this->Form->create(null, ['url' => ['controller' => 'Players', 'action' => 'banner'], 'class' => 'mt-3 space-y-3']) ?>

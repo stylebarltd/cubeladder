@@ -31,7 +31,7 @@ class QrHunt
         'avatars1' => [5, 'New avatars', 'A set of avatars only explorers can pick.', true],
         'weapons' => [6, 'Weapon colours', 'Tint your weapon icons on your profile and in the rankings.', true],
         'upload' => [7, 'Your own avatar', 'Upload your own picture.', true],
-        'name' => [8, 'Name style', 'A coloured frame around your name in the rankings.', true],
+        'name' => [8, 'Name style', 'Your colour behind your name in the rankings.', true],
         'banner' => [9, 'Profile banner', 'One of our maps behind your profile header.', true],
         'avatars2' => [10, 'The last avatars', 'The final avatar set and a gold badge: all codes found.', true],
     ];
@@ -62,7 +62,7 @@ class QrHunt
      */
     public const UPLOAD_AVATAR_PREFIX = 'upload-';
 
-    /** Name frame colours (unlock 'name'), bright enough for the dark pages: key => [label, rgb] */
+    /** Name colours (unlock 'name'), bright enough for the dark pages: key => [label, rgb] */
     public const NAME_COLORS = [
         'gold' => ['Gold', [250, 204, 21]], 'orange' => ['Orange', [251, 146, 60]], 'red' => ['Red', [248, 113, 113]],
         'pink' => ['Pink', [244, 114, 182]], 'purple' => ['Purple', [192, 132, 252]], 'blue' => ['Blue', [96, 165, 250]],
@@ -182,15 +182,27 @@ class QrHunt
         return $out;
     }
 
-    /** Inline CSS of a name frame (unlock 'name'): a coloured border and a faint fill; '' for none */
-    public static function nameFrameCss(?array $rgb): string
+    /**
+     * The gradient of a player's name colour (unlock 'name'): strong on the
+     * left, faded out to the right. Fills the table cell or card that holds
+     * the name; null for none.
+     */
+    public static function nameFill(?array $rgb): ?string
     {
         if (!$rgb) {
-            return '';
+            return null;
         }
         $c = implode(',', array_map('intval', $rgb));
 
-        return "border-color: rgb($c); background-color: rgba($c, .14);";
+        return "linear-gradient(to right, rgba($c, .55), rgba($c, .18) 45%, rgba($c, 0) 85%)";
+    }
+
+    /** Inline CSS for nameFill() on an element without a background picture of its own; '' for none */
+    public static function nameCellCss(?array $rgb): string
+    {
+        $fill = self::nameFill($rgb);
+
+        return $fill ? "background-image: $fill;" : '';
     }
 
     /**

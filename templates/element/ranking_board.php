@@ -94,17 +94,17 @@ $mobileStats = array_unique(isset($stats['rating']) ? ['points', 'rating', $sort
                     ?>
                     <tr class="border-b border-white/5 hover:bg-white/5 <?= $rank === 1 ? 'bg-yellow-400/10' : '' ?>">
                         <td class="px-1.5 py-2 sm:px-2 text-right text-base font-extrabold <?= $rank <= 3 ? 'text-yellow-300' : 'text-zinc-500' ?>"><?= $rank ?></td>
-                        <td class="px-1.5 py-2 sm:px-2">
+                        <!-- QR hunt name colour: the cell, strong on the left, faded out to the right -->
+                        <td class="px-1.5 py-2 sm:px-2"<?= !empty($nameStyle['frame']) ? ' style="' . h(\App\Service\QrHunt::nameCellCss($nameStyle['frame'])) . '"' : '' ?>>
                             <div class="flex items-center gap-3 min-w-0">
                                 <img src="<?= $this->Layout->playerPicture($player) ?>" alt=""
                                      class="hidden h-9 w-9 shrink-0 rounded-full object-cover sm:block md:h-10 md:w-10">
                                 <div class="min-w-0">
                                     <div class="flex items-center gap-1.5 min-w-0">
                                         <?= $this->Html->link(h($player->name), ['controller' => 'Players', 'action' => 'view', $player->id],
-                                            ['escape' => false, 'class' => 'truncate font-semibold hover:text-blue-300' . (!empty($nameStyle['frame']) ? ' rounded-md border-2 px-1.5' : ''),
-                                             'style' => \App\Service\QrHunt::nameFrameCss($nameStyle['frame'] ?? null) ?: null, 'data-hover-card' => '/players/hover-card/' . $player->id]) ?>
-                                        <?php if (!empty($nameStyle['gold'])): ?><?= $this->element('qr_gold_badge') ?><?php endif; ?>
+                                            ['escape' => false, 'class' => 'truncate font-semibold hover:text-blue-300', 'data-hover-card' => '/players/hover-card/' . $player->id]) ?>
                                         <span class="shrink-0"><?= $this->Layout->flag($player->country) ?></span>
+                                        <?php if (!empty($nameStyle['gold'])): ?><?= $this->element('qr_gold_badge') ?><?php endif; ?>
                                         <?php if (!empty($player->archetype)): ?>
                                             <?= $this->element('archetype_badge', ['archetype' => $player->archetype, 'pct' => $player->archetype_pct, 'rank' => $player->archetype_rank, 'compact' => true]) ?>
                                         <?php endif; ?>

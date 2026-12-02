@@ -7,6 +7,14 @@
 return [
     'Changelog' => [
         [
+            'date' => '2026-12-02',
+            'title' => 'QR hunt: name colour and crown',
+            'items' => [
+                '**Your name colour fills the row.** The colour you unlock with 8 codes is no longer a frame around your name: it now lies behind it, strong on the left and fading out to the right, in the rankings, the Hall of Fame, Inter Games, your player card and your page.',
+                '**The Cube Master crown sits after the country flag**, with the other badges.',
+            ],
+        ],
+        [
             'date' => '2026-11-30',
             'title' => 'New match servers: shooty.me',
             'link' => '/live',

@@ -92,14 +92,20 @@ endif;
     <?php endif; ?>
 
     <!-- Header -->
-    <!-- the player's banner map (QR hunt, unlock 'banner') behind the header, dimmed so the text stays readable -->
+    <!-- the player's banner map (QR hunt, unlock 'banner') behind the header, dimmed so the text stays readable;
+         over it the name colour (unlock 'name'), strong on the left, faded out to the right -->
+    <?php
+    $headerBg = array_filter([
+        \App\Service\QrHunt::nameFill($nameStyle['frame'] ?? null),
+        !empty($banner) ? "linear-gradient(to right, rgba(0,0,0,.85), rgba(0,0,0,.6) 60%, rgba(0,0,0,.75)), url('" . $banner . "')" : null,
+    ]);
+    ?>
     <div class="<?= $panel ?> relative z-20 mb-6 flex flex-col gap-6 p-5 md:p-6 lg:flex-row lg:items-center <?= !empty($banner) ? 'bg-cover bg-center' : '' ?>"
-         <?= !empty($banner) ? 'style="background-image: linear-gradient(to right, rgba(0,0,0,.85), rgba(0,0,0,.6) 60%, rgba(0,0,0,.75)), url(\'' . h($banner) . '\');"' : '' ?>>
+         <?= $headerBg ? 'style="background-image: ' . h(implode(', ', $headerBg)) . ';"' : '' ?>>
         <div class="min-w-0 lg:flex-1">
         <!-- name and flag in one row, above the avatar -->
         <h1 class="mb-4 flex min-w-0 items-center gap-3 text-3xl md:text-5xl font-extrabold tracking-wide">
-            <span class="truncate <?= !empty($nameStyle['frame']) ? 'rounded-xl border-[3px] px-3' : '' ?>"
-                  <?= !empty($nameStyle['frame']) ? 'style="' . h(\App\Service\QrHunt::nameFrameCss($nameStyle['frame'])) . '"' : '' ?>><?= h($player->name) ?></span><span class="shrink-0"><?= $this->Layout->flag($player->country) ?></span>
+            <span class="truncate"><?= h($player->name) ?></span><span class="shrink-0"><?= $this->Layout->flag($player->country) ?></span>
             <?php if (!empty($nameStyle['gold'])): ?><?= $this->element('qr_gold_badge', ['large' => true]) ?><?php endif; ?>
         </h1>
         <div class="flex min-w-0 flex-wrap items-center gap-5 sm:flex-nowrap">
