@@ -96,6 +96,17 @@ class AcLogParser
     protected int $statusBlocks = 0;
     protected int $unevenBlocks = 0;
 
+    // A game that started with fewer than Ladder.minPlayersToRankGame players
+    // is provisional: kept in memory only (entity with an id, not saved) and
+    // decided at its end by fullGame(): saved with everything buffered, or
+    // dropped (dropProvisional()). Counted for that: the minute status blocks
+    // of the game and those with enough playing players.
+    protected bool $provisional = false;
+    protected int $sizeBlocks = 0;
+    protected int $fullBlocks = 0;
+    /** Playing players in the status block being read, null between blocks */
+    protected ?int $blockPlaying = null;
+
     // Game whose "game finished" line was just seen: the final status block
     // (team totals) follows it and is saved to its team_scores.
     protected $finishedGame = null;
@@ -134,6 +145,10 @@ class AcLogParser
     public const UNEVEN_SHARE = 0.5;
     /** ...counted from this many minute status blocks on */
     public const UNEVEN_MIN_BLOCKS = 3;
+    /** A game that started small counts with enough players in this share of its minutes ... */
+    public const FULL_SHARE = 0.5;
+    /** ... and at least this many minute status blocks */
+    public const FULL_MIN_BLOCKS = 3;
 
     // Compiled regexes
     protected string $ignoreRegex;
@@ -263,6 +278,12 @@ class AcLogParser
             $players = (int)$m[3];
             $duration = (int)$m[4];
 
+            // a small game that never finished (map vote): nothing of it is kept
+            $this->dropProvisional();
+            $this->sizeBlocks = 0;
+            $this->fullBlocks = 0;
+            $this->blockPlaying = null;
+
             $this->teamPlayers = [];
             $this->lastRows = [];
             $this->bankedFlags = [];
@@ -285,12 +306,8 @@ class AcLogParser
             $this->resolveMapVotes($rawMode, trim($m[2]), $ts);
             $this->cheatSignals->reset();
 
-            // skip tiny games
-            if ($players < Configure::read('Ladder.minPlayersToRankGame')) {
-                $this->currentGame = null;
-                $this->currentGamePlayers = [];
-                return;
-            }
+            // a small start: the game is decided at its end (fullGame()), players may still join
+            $small = $players < (int)Configure::read('Ladder.minPlayersToRankGame');
 
             $uniqueKey = $mapName . '_' .
                 str_replace(' ', '_', ($mode ?? 'unknown')) . '_' .
@@ -322,8 +339,13 @@ class AcLogParser
             $game->map_id = $mapEntity->id;
             $game->started_at = $ts;
             $game->duration_minutes = $duration;
-            $this->Games->save($game);
-            $this->gamesParsed++;
+            if ($small) {
+                $game->id = \Cake\Utility\Text::uuid();
+                $this->provisional = true;
+            } else {
+                $this->Games->save($game);
+                $this->gamesParsed++;
+            }
 
             $this->currentGame = $game;
             $this->currentGamePlayers = [];
@@ -690,6 +712,17 @@ class AcLogParser
             if($this->skipCurrentGame){
                 return;
             }
+            $this->closeSizeBlock();
+            if ($this->currentGame && $this->provisional) {
+                if (!self::fullGame($this->sizeBlocks, $this->fullBlocks)) {
+                    $this->dropProvisional();
+
+                    return;
+                }
+                // enough players for most of it: a game like any other from here on
+                $this->provisional = false;
+                $this->gamesParsed++;
+            }
             if ($this->currentGame) {
                 $this->currentGame->ended_at = $ts;
                 if ($this->freeFlags > self::MAX_FREE_FLAGS) {
@@ -791,6 +824,9 @@ class AcLogParser
             $playerId = $this->getPlayerIdByNameCached($row['name']);
             $team = $row['team'];
             $playing = !in_array($team, ['SPEC', 'CSPC', 'RSPC'], true);
+            if ($playing && $this->currentGame && $this->blockPlaying !== null) {
+                $this->blockPlaying++;
+            }
             if ($playerId && $this->currentGame && !$this->skipCurrentGame && $playing) {
                 $this->ensurePlayerStatsBuffered($playerId);
                 $key = $this->currentGame->id . ':' . $playerId;
@@ -829,6 +865,8 @@ class AcLogParser
         if (strpos($rest, 'Game status:') === 0) {
             if ($this->currentGame && !$this->skipCurrentGame && str_contains($rest, ' remaining, ')) {
                 $this->startSnapshot($ts);
+                $this->closeSizeBlock();
+                $this->blockPlaying = 0;
             }
             if (preg_match('~(?:remaining|game finished), (\w+), \d+ clients~', $rest, $m)) {
                 $this->resolveVote(fn($v) => $v['kind'] === 'mastermode' && $v['target'] === $m[1], 'passed');
@@ -1771,6 +1809,69 @@ class AcLogParser
         return min($cla, $rvsf) <= 1;
     }
 
+    /**
+     * A game that started with fewer than Ladder.minPlayersToRankGame players
+     * counts all the same when that many played in FULL_SHARE of its minute
+     * status blocks (from FULL_MIN_BLOCKS on): they joined after the start.
+     */
+    public static function fullGame(int $blocks, int $full): bool
+    {
+        return $blocks >= self::FULL_MIN_BLOCKS && $full >= $blocks * self::FULL_SHARE;
+    }
+
+    /** The minute status block just read: did enough players play in it? */
+    protected function closeSizeBlock(): void
+    {
+        if ($this->blockPlaying === null) {
+            return;
+        }
+        $this->sizeBlocks++;
+        if ($this->blockPlaying >= (int)Configure::read('Ladder.minPlayersToRankGame')) {
+            $this->fullBlocks++;
+        }
+        $this->blockPlaying = null;
+    }
+
+    /**
+     * A provisional game (started small) that does not count, has no end, or
+     * is still running at the end of the input: forget what was buffered for
+     * it. Nothing of it is in the database; its chat and votes stay, without a game.
+     */
+    protected function dropProvisional(): void
+    {
+        if (!$this->provisional) {
+            return;
+        }
+        $this->provisional = false;
+        $id = $this->currentGame->id ?? null;
+        if ($id !== null) {
+            foreach (array_keys($this->statsBuffer) as $key) {
+                if (str_starts_with((string)$key, $id . ':')) {
+                    unset($this->statsBuffer[$key]);
+                }
+            }
+            foreach ($this->chatBuffer as &$row) {
+                if (($row['game_id'] ?? null) === $id) {
+                    $row['game_id'] = null;
+                }
+            }
+            unset($row);
+            foreach ($this->pendingVotes as &$vote) {
+                if (($vote['game_id'] ?? null) === $id) {
+                    $vote['game_id'] = null;
+                }
+            }
+            unset($vote);
+        }
+        $this->killBuffer = [];
+        $this->weaponBuffer = [];
+        $this->streakBuffer = [];
+        $this->timeline = [];
+        $this->timelineGame = null;
+        $this->currentGame = null;
+        $this->currentGamePlayers = [];
+    }
+
     /** Uneven for UNEVEN_SHARE of the minute status blocks (from UNEVEN_MIN_BLOCKS on) */
     public static function unevenGame(int $blocks, int $uneven): bool
     {
@@ -1846,6 +1947,8 @@ class AcLogParser
 
     public function flush(): void
     {
+        // a small game still running: decided when its end is in the log
+        $this->dropProvisional();
         // a running game: its minutes so far (the next run writes them again)
         $this->applyAvgPings();
         $this->applyServerFlags();

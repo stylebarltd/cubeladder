@@ -7,7 +7,7 @@
  */
 $check = '<span class="text-green-400">✔</span>';
 $rules = [
-    'Games must <b>start with at least 4 players</b> and be <b>finished</b> to count.',
+    'Games must have <b>at least 4 players</b> and be <b>finished</b> to count: 4 at the start, or 4 playing for at least half of the game when they join after it started.',
     'Players are recognised by their <b>AssaultCube login (pubkey)</b> &ndash; name changes keep your stats. The default name <b>unarmed</b> is not tracked.',
     'Joining a game for <b>less than 3 minutes</b> does not count as a game played. Your kills and points still count.',
     'Games with <b>inaccurate data</b> do not count anywhere &ndash; they are marked &ldquo;not counted&rdquo;: flags scored against an empty team after everyone left, or team games where a team had <b>one player or none for half of the game</b>.',

@@ -14,7 +14,7 @@ Nothing is entered by hand: every number comes from the game servers' own log fi
 |---|---|
 | Reading the server logs (kills, flags, teams, minutes played) | [`src/Service/AcLogParser.php`](src/Service/AcLogParser.php) |
 | Points per event (kill +1, headshot/knife/grenade +2, flag +5, teamkill/suicide −1, …) | `$pointsMap` in `AcLogParser.php` – also listed on [/about](https://cubeladder.ovh/about) |
-| A game only counts if it **starts with at least 4 players** and is **finished** | `Ladder.minPlayersToRankGame` in `config/app.php`, game start / end in `AcLogParser.php` |
+| A game only counts if it has **at least 4 players** (at the start, or playing in at least half of its minutes when they join later) and is **finished** | `Ladder.minPlayersToRankGame`, `AcLogParser::fullGame()`, game start / end in `AcLogParser.php` |
 | **Inaccurate games** (5+ flags scored while the other team is empty, e.g. everybody left) count nowhere | `MAX_FREE_FLAGS` in `AcLogParser.php`; left out by `beforeFind()` in [`src/Model/Table/PlayerStatsPerGameTable.php`](src/Model/Table/PlayerStatsPerGameTable.php) and the game windows in [`src/Service/LastGamesTrait.php`](src/Service/LastGamesTrait.php) |
 | Joining for **less than 3 minutes** is not a "game played" and sets no best-K/D record (kills and points still count) | `MIN_MINUTES` in `PlayerStatsPerGameTable.php` |
 | Rankings: all time (this year, from 5,000 points), the last 100 games (`Ladder.maxGamesToRank`), Hall of Fame (best single game since `HOF_SINCE`, plus the best aim trainer round) | [`src/Controller/PlayersController.php`](src/Controller/PlayersController.php), [`src/Service/LastGamesTrait.php`](src/Service/LastGamesTrait.php), [`src/Service/HallOfFameService.php`](src/Service/HallOfFameService.php) |

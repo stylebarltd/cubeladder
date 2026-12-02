@@ -8,6 +8,14 @@ return [
     'Changelog' => [
         [
             'date' => '2026-12-02',
+            'title' => 'Games that fill up after the start count',
+            'link' => '/about',
+            'items' => [
+                '**A game no longer has to start with 4 players.** When the map loads with fewer and players join right after, the game counts if at least 4 played for half of it or more. Until now such a game was dropped, however full it got.',
+            ],
+        ],
+        [
+            'date' => '2026-12-02',
             'title' => 'QR hunt: name colour and crown',
             'items' => [
                 '**Your name colour fills the row.** The colour you unlock with 8 codes is no longer a frame around your name: it now lies behind it, strong on the left and fading out to the right, in the rankings, the Hall of Fame, Inter Games, your player card and your page.',
