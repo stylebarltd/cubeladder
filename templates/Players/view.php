@@ -93,15 +93,13 @@ endif;
 
     <!-- Header -->
     <!-- the player's banner map (QR hunt, unlock 'banner') behind the header, dimmed so the text stays readable;
-         over it the name colour (unlock 'name'), strong on the left, faded out to the right -->
+         around it a border in the name colour (unlock 'name') -->
     <?php
-    $headerBg = array_filter([
-        \App\Service\QrHunt::nameFill($nameStyle['frame'] ?? null),
-        !empty($banner) ? "linear-gradient(to right, rgba(0,0,0,.85), rgba(0,0,0,.6) 60%, rgba(0,0,0,.75)), url('" . $banner . "')" : null,
-    ]);
+    $headerCss = (!empty($banner) ? "background-image: linear-gradient(to right, rgba(0,0,0,.85), rgba(0,0,0,.6) 60%, rgba(0,0,0,.75)), url('" . $banner . "'); " : '')
+        . \App\Service\QrHunt::nameBorderCss($nameStyle['frame'] ?? null);
     ?>
     <div class="<?= $panel ?> relative z-20 mb-6 flex flex-col gap-6 p-5 md:p-6 lg:flex-row lg:items-center <?= !empty($banner) ? 'bg-cover bg-center' : '' ?>"
-         <?= $headerBg ? 'style="background-image: ' . h(implode(', ', $headerBg)) . ';"' : '' ?>>
+         <?= $headerCss !== '' ? 'style="' . h(trim($headerCss)) . '"' : '' ?>>
         <div class="min-w-0 lg:flex-1">
         <!-- name and flag in one row, above the avatar -->
         <h1 class="mb-4 flex min-w-0 items-center gap-3 text-3xl md:text-5xl font-extrabold tracking-wide">

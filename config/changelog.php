@@ -8,6 +8,13 @@ return [
     'Changelog' => [
         [
             'date' => '2026-12-03',
+            'title' => 'QR hunt: your colour frames your page',
+            'items' => [
+                '**On your player page the name colour is now a glowing border** around the header instead of a fill. In the rankings, the Hall of Fame and Inter Games it still lies behind your name.',
+            ],
+        ],
+        [
+            'date' => '2026-12-03',
             'title' => 'shooty.me is now zzgang.ac',
             'link' => '/live',
             'items' => [

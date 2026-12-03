@@ -198,6 +198,20 @@ class QrHunt
     }
 
     /**
+     * Inline CSS of the player page header (unlock 'name'): a border in the
+     * name colour with a soft glow, instead of the fill; '' for none
+     */
+    public static function nameBorderCss(?array $rgb): string
+    {
+        if (!$rgb) {
+            return '';
+        }
+        $c = implode(',', array_map('intval', $rgb));
+
+        return "border: 2px solid rgb($c); box-shadow: 0 0 22px rgba($c, .35), inset 0 0 28px rgba($c, .10);";
+    }
+
+    /**
      * Inline CSS for nameFill() on an element without a background picture of
      * its own; '' for none. $round: rounded corners on the left, for a table
      * cell (rows and cards bring their own).
