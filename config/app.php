@@ -565,8 +565,9 @@ return [
             'vortex-singapore' => ['name' => 'Vortex CTF Singapore', 'host' => '51.79.163.179',  'port' => 5573, 'logTz' => 'UTC'],
             'vortex-uk'        => ['name' => 'Vortex CTF UK',        'host' => '54.37.245.45',   'port' => 5625, 'logTz' => 'UTC'],
             // clan match / inter servers: own sidebar box on /live ('live' => false)
-            'shooty-1111'    => ['name' => 'shooty EU 1111',     'host' => 'shooty.me',    'port' => 1111, 'live' => false],
-            'shooty-us-1111' => ['name' => 'shooty US 1111',     'host' => 'us.shooty.me', 'port' => 1111, 'live' => false],
+            // keys from the old domain shooty.me (logos, Inter Games history hang on them)
+            'shooty-1111'    => ['name' => 'zzgang EU 1111',     'host' => 'zzgang.ac',    'port' => 1111, 'live' => false],
+            'shooty-us-1111' => ['name' => 'zzgang US 1111',     'host' => 'us.zzgang.ac', 'port' => 1111, 'live' => false],
             'pioac-5000'     => ['name' => 'pioac 5000',         'host' => 'pioac.eu',     'port' => 5000, 'live' => false],
             'pioac-6000'     => ['name' => 'pioac 6000',         'host' => 'pioac.eu',     'port' => 6000, 'live' => false],
             'mys-1111'       => ['name' => 'MyS 1111',           'host' => 'mysick.org',   'port' => 1111, 'live' => false],

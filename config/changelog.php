@@ -7,6 +7,14 @@
 return [
     'Changelog' => [
         [
+            'date' => '2026-12-03',
+            'title' => 'shooty.me is now zzgang.ac',
+            'link' => '/live',
+            'items' => [
+                '**The shooty match servers moved to a new address:** zzgang.ac 1111 (EU) and us.zzgang.ac 1111 (US). Same servers, same place on /live, in the Discord feeds and on the Inter Matches Ladder.',
+            ],
+        ],
+        [
             'date' => '2026-12-02',
             'title' => 'Games that fill up after the start count',
             'link' => '/about',
