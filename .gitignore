@@ -101,3 +101,6 @@ __pycache__/
 /webroot/img/_maps_from_screens/
 /webroot/img/illustrated_players/
 /webroot/img/legend_players/
+
+# home page clips (size): server only, deploy with tar
+/webroot/video/

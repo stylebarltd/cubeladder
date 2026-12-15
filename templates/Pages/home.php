@@ -226,6 +226,66 @@ $features = [
             </div>
         </div>
 
+        <!-- Videos (webroot/video/, not in git): muted loop while in view, a click plays with sound -->
+        <?php $clips = [
+            ['cube', 'cl_cube', 'The ladder up the cube'],
+            ['flag-party', 'Flag party', 'Everyone with the cubeLadder flag'],
+            ['afk', 'AFK', 'What happens when you go AFK'],
+        ]; ?>
+        <section class="rounded-xl border border-white/15 bg-black/55 backdrop-blur-[2px] p-4 md:p-6 lg:flex lg:items-center lg:gap-8">
+            <div class="mb-4 lg:mb-0 lg:w-64 lg:shrink-0">
+                <div class="mb-1 text-xs font-bold uppercase tracking-[0.3em] text-sky-300">Watch</div>
+                <h2 class="flex items-center gap-2 text-2xl font-extrabold text-white"><i class="fa-solid fa-film text-sky-400"></i> cubeLadder in motion</h2>
+                <p class="mt-3 text-sm text-zinc-300">Short clips from our servers and maps. Tap one to hear it with sound.</p>
+            </div>
+            <!-- phones: one row to swipe through -->
+            <div class="nice-scroll -mx-4 flex flex-1 snap-x gap-3 overflow-x-auto px-4 pb-2 sm:mx-0 sm:grid sm:grid-cols-3 sm:overflow-visible sm:px-0 sm:pb-0">
+                <?php foreach ($clips as [$file, $title, $sub]): ?>
+                    <figure class="w-44 shrink-0 snap-start sm:w-auto">
+                        <div class="relative overflow-hidden rounded-lg border border-white/10 bg-black aspect-[9/16] sm:max-h-[26rem] sm:mx-auto">
+                            <video class="home-clip h-full w-full object-cover" src="/video/<?= $file ?>.mp4" poster="/video/<?= $file ?>.jpg"
+                                   muted loop playsinline preload="none" aria-label="<?= h($title) ?>"></video>
+                            <button type="button" class="home-clip-sound absolute bottom-2 right-2 rounded-full bg-black/70 px-2.5 py-1.5 text-xs text-white hover:bg-black" aria-label="Sound on">
+                                <i class="fa-solid fa-volume-xmark"></i>
+                            </button>
+                        </div>
+                        <figcaption class="mt-2 text-center">
+                            <div class="text-sm font-bold text-white"><?= h($title) ?></div>
+                            <div class="text-[11px] text-zinc-400"><?= h($sub) ?></div>
+                        </figcaption>
+                    </figure>
+                <?php endforeach; ?>
+            </div>
+        </section>
+        <script>
+        (() => {
+            const clips = [...document.querySelectorAll(".home-clip")];
+            const calm = matchMedia("(prefers-reduced-motion: reduce)").matches;
+            const icon = (v) => v.parentElement.querySelector(".home-clip-sound i");
+            const mute = (v) => { v.muted = true; icon(v).className = "fa-solid fa-volume-xmark"; };
+            // muted loop only while on screen (and not for reduced motion)
+            const io = new IntersectionObserver((es) => es.forEach((e) => {
+                const v = e.target;
+                if (e.isIntersecting && (!calm || !v.muted)) v.play().catch(() => {});
+                else if (!e.isIntersecting) { v.pause(); mute(v); }
+            }), { threshold: 0.5 });
+            clips.forEach((v) => {
+                io.observe(v);
+                const toggle = () => {
+                    if (v.muted || v.paused) {
+                        clips.forEach((o) => { if (o !== v) mute(o); });
+                        v.muted = false; icon(v).className = "fa-solid fa-volume-high";
+                        v.currentTime = 0;
+                        v.play().catch(() => {});
+                    } else { mute(v); if (calm) v.pause(); }
+                };
+                v.addEventListener("click", toggle);
+                v.parentElement.querySelector(".home-clip-sound").addEventListener("click", toggle);
+                v.style.cursor = "pointer";
+            });
+        })();
+        </script>
+
         <!-- Row 1: all time ranks / hall of fame records / achievements last week -->
         <div class="grid grid-cols-1 lg:grid-cols-3 gap-6">
 
