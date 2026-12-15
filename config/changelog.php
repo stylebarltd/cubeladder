@@ -11,7 +11,8 @@ return [
             'title' => 'Inter Games in the menu',
             'link' => '/competitive',
             'items' => [
-                '**The Inter Games ladder has its own place in the menu now**, next to the All Time Ranking: the Elo ranking of the clan match servers and their latest games.',
+                '**The Inter Games ladder has its own place in the menu now**: "Inter", the Elo ranking of the clan match servers and their latest games.',
+                '**"All Time Ranking" is called "Players" in the menu.** Same page, shorter name.',
             ],
         ],
         [

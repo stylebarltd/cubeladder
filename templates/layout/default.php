@@ -17,7 +17,7 @@
     <?= $this->Html->meta('csrfToken', $this->request->getAttribute('csrfToken')) ?>
 
     <!-- Tailwind CSS -->
-    <?= $this->Html->css('tailwind.css?ver=2.00') ?>
+    <?= $this->Html->css('tailwind.css?ver=2.01') ?>
 
     <!-- cubeLadder icon (webroot/img/brand) -->
     <?= $this->Html->meta('icon', '/favicon.ico') ?>
@@ -70,12 +70,12 @@
                 <div class="flex items-center">
                     <a href="/" class="flex items-center gap-2 text-2xl md:text-3xl font-bold"><img src="/img/brand/fav-48.png" alt="" class="hidden sm:block h-8 w-8"><span><span class="text-blue-500">cube</span>Ladder</span></a>
                 </div>
-                <!-- five links: the bar from lg on (short first label until xl), below that the menu button -->
-                <div class="hidden lg:flex items-center whitespace-nowrap lg:space-x-5 lg:text-sm xl:space-x-8 xl:text-base">
+                <!-- the bar from lg on: at tablet width five links + the icons overlap the logo, there the menu button shows -->
+                <div class="hidden lg:flex items-center whitespace-nowrap lg:space-x-6 lg:text-sm xl:space-x-8 xl:text-base">
 
-                    <a href="/players" class="hover:text-zinc-500 transition"><span class="hidden xl:inline">All Time </span>Ranking</a>
+                    <a href="/players" class="hover:text-zinc-500 transition">Players</a>
                     <?php if (\App\Controller\CompetitiveController::isPublic()): ?>
-                        <a href="/competitive" class="hover:text-zinc-500 transition">Inter Games</a>
+                        <a href="/competitive" class="hover:text-zinc-500 transition" title="Inter Games: the ladder of the clan match servers">Inter</a>
                     <?php endif; ?>
                     <a href="/players/hall_of_fame" class="hover:text-zinc-500 transition">Hall of Fame</a>
                     <a href="/games/index" class="hover:text-zinc-500 transition">Games</a>
@@ -195,9 +195,9 @@
         <div class="lg:hidden hidden bg-zinc-900" id="mobile-menu">
             <div class="px-2 pt-2 pb-3 space-y-1">
 
-                <a href="/players" class="block px-3 py-2 hover:bg-zinc-600 rounded-md">All Time Ranking</a>
+                <a href="/players" class="block px-3 py-2 hover:bg-zinc-600 rounded-md">Players</a>
                 <?php if (\App\Controller\CompetitiveController::isPublic()): ?>
-                    <a href="/competitive" class="block px-3 py-2 hover:bg-zinc-600 rounded-md">Inter Games</a>
+                    <a href="/competitive" class="block px-3 py-2 hover:bg-zinc-600 rounded-md">Inter</a>
                 <?php endif; ?>
                 <a href="/players/hall_of_fame" class="block px-3 py-2 hover:bg-zinc-600 rounded-md">Hall of Fame</a>
                 <a href="/games/index" class="block px-3 py-2 hover:bg-zinc-600 rounded-md">Games</a>
