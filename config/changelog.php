@@ -7,6 +7,14 @@
 return [
     'Changelog' => [
         [
+            'date' => '2026-12-15',
+            'title' => 'Inter Games: fair play on the ranking',
+            'link' => '/competitive',
+            'items' => [
+                '**Admins can take players off the Inter Games ranking for bad behaviour.** Their games still count and they still show in the game lists, so nobody else\'s Elo changes; they just have no place on the ranking.',
+            ],
+        ],
+        [
             'date' => '2026-12-14',
             'title' => 'Accuracy explained',
             'link' => '/about',

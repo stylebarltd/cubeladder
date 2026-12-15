@@ -132,9 +132,28 @@ class CompetitiveIdentity
         return $conn->transactional(function ($conn) use ($from, $into, $playerId) {
             $conn->execute('UPDATE comp_aliases SET player_key = ?, player_id = ? WHERE player_key IN (?, ?)', [$into, $playerId, $from, $into]);
             $conn->execute('UPDATE comp_player_stats SET player_key = ?, player_id = ? WHERE player_key = ?', [$into, $playerId, $into]);
+            // hidden from the ranking stays hidden under the new key
+            if ($conn->execute('SELECT 1 FROM comp_hidden WHERE player_key = ?', [$from])->fetchColumn(0)) {
+                $conn->execute('INSERT IGNORE INTO comp_hidden (player_key, note, created) SELECT ?, note, created FROM comp_hidden WHERE player_key = ?', [$into, $from]);
+                $conn->execute('DELETE FROM comp_hidden WHERE player_key = ?', [$from]);
+            }
 
             return $conn->execute('UPDATE comp_player_stats SET player_key = ?, player_id = ? WHERE player_key = ?', [$into, $playerId, $from])->rowCount();
         });
+    }
+
+    /**
+     * Takes a player off the competitive ranking, or puts them back
+     * (comp_hidden). Their games count and show as before.
+     */
+    public function setHidden(string $key, bool $hidden, ?string $note = null): void
+    {
+        $conn = ConnectionManager::get('default');
+        $conn->execute('DELETE FROM comp_hidden WHERE player_key = ?', [$key]);
+        if ($hidden) {
+            $conn->execute('INSERT INTO comp_hidden (player_key, note, created) VALUES (?, ?, ?)',
+                [$key, $note !== null && $note !== '' ? mb_substr($note, 0, 255) : null, date('Y-m-d H:i:s')]);
+        }
     }
 
     /**
@@ -179,7 +198,13 @@ class CompetitiveIdentity
                     SUBSTRING_INDEX(GROUP_CONCAT(s.name ORDER BY g.ended_at DESC SEPARATOR 0x1f), 0x1f, 1) name
              FROM comp_player_stats s INNER JOIN comp_games g ON g.id = s.comp_game_id
              GROUP BY s.player_key')->fetchAll('assoc') as $r) {
-            $players[$r['player_key']] = $r + ['names' => [], 'nets' => 0, 'rating' => null];
+            $players[$r['player_key']] = $r + ['names' => [], 'nets' => 0, 'rating' => null, 'hidden' => false, 'hidden_note' => null];
+        }
+        foreach ($conn->execute('SELECT player_key, note FROM comp_hidden')->fetchAll('assoc') as $h) {
+            if (isset($players[$h['player_key']])) {
+                $players[$h['player_key']]['hidden'] = true;
+                $players[$h['player_key']]['hidden_note'] = $h['note'];
+            }
         }
         foreach ($conn->execute("SELECT player_key, name, ip3 FROM comp_aliases")->fetchAll('assoc') as $a) {
             if (isset($players[$a['player_key']])) {

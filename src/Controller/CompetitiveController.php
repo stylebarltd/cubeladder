@@ -38,11 +38,13 @@ class CompetitiveController extends AppController
     public function index()
     {
         $conn = $this->fetchTable('Games')->getConnection();
-        // active players: ranked from MIN_GAMES on, the others provisional
+        // active players: ranked from MIN_GAMES on, the others provisional; not the ones an admin took
+        // off the ranking (comp_hidden: their games still count and show)
         $active = $conn->execute(
             'SELECT r.*, p.name profile_name, p.country, p.track, p.picture FROM comp_ratings r
              LEFT JOIN players p ON p.id = r.player_id
              WHERE r.last_game_at >= ? AND COALESCE(p.cheater, 0) = 0 AND COALESCE(p.track, 1) = 1
+               AND NOT EXISTS (SELECT 1 FROM comp_hidden h WHERE h.player_key = r.player_key)
              ORDER BY r.rating DESC', [date('Y-m-d H:i:s', strtotime('-' . self::ACTIVE_DAYS . ' days'))])->fetchAll('assoc');
         // K/D and accuracy over their counted games (accuracy only from games without match mode), and the parts
         // of the Elo (CompetitiveRatings): points gained and lost, the expected score (sum of the win chances)
@@ -92,7 +94,8 @@ class CompetitiveController extends AppController
         }
         $ratings = array_values(array_filter($active, fn($r) => (int)$r['games'] >= self::MIN_GAMES));
         $provisional = array_values(array_filter($active, fn($r) => (int)$r['games'] < self::MIN_GAMES));
-        $inactive = (int)$conn->execute('SELECT COUNT(*) FROM comp_ratings WHERE games >= ? AND last_game_at < ?',
+        $inactive = (int)$conn->execute('SELECT COUNT(*) FROM comp_ratings r WHERE games >= ? AND last_game_at < ?
+             AND NOT EXISTS (SELECT 1 FROM comp_hidden h WHERE h.player_key = r.player_key)',
             [self::MIN_GAMES, date('Y-m-d H:i:s', strtotime('-' . self::ACTIVE_DAYS . ' days'))])->fetchColumn(0);
         $games = $conn->execute(
             'SELECT * FROM comp_games ORDER BY ended_at DESC LIMIT 30')->fetchAll('assoc');

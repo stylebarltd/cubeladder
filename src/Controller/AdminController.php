@@ -441,6 +441,17 @@ class AdminController extends AppController
     public function competitive()
     {
         $identity = new \App\Service\CompetitiveIdentity();
+        if ($this->request->is('post') && ($this->request->getData('hide') !== null || $this->request->getData('unhide') !== null)) {
+            // off the ranking / back on it: games and Elo stay as they are
+            $hide = $this->request->getData('hide') !== null;
+            $key = (string)$this->request->getData($hide ? 'hide' : 'unhide');
+            if ($key !== '') {
+                $identity->setHidden($key, $hide, trim((string)$this->request->getData('hide_note')));
+                $this->Flash->success($hide ? 'Hidden from the competitive ranking. Their games still count and show.' : 'Back on the competitive ranking.');
+            }
+
+            return $this->redirect(['action' => 'competitive', '?' => $this->request->getQuery()]);
+        }
         if ($this->request->is('post')) {
             $keys = array_values(array_filter(array_map('strval', (array)$this->request->getData('keys'))));
             $into = (string)$this->request->getData('into');
