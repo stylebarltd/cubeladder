@@ -12,7 +12,11 @@ use Cake\Datasource\ConnectionManager;
  * Team Elo: everyone starts at START. A team's strength is the average rating
  * of its players who played at least CompetitiveTracker::MIN_SHARE of the
  * game; each of them gains or loses K * (result - expected), result 1 / 0.5 / 0.
- * New players move faster (K_NEW for their first NEW_GAMES games).
+ * New players move faster (K_NEW for their first NEW_GAMES games), and so
+ * does a player who comes back after RETURN_DAYS without a game, for
+ * RETURN_GAMES games: a break never costs rating (the ranking drops them
+ * meanwhile, CompetitiveController::ACTIVE_DAYS), the first games back show
+ * fast whether they still play at that level.
  *
  * Individual rating, next to it (the Elo stays team-only): in every rated game
  * each part (IND_WEIGHTS) is compared with the average of the rated players of
@@ -31,6 +35,9 @@ class CompetitiveRatings
     public const K = 24.0;
     public const K_NEW = 40.0;
     public const NEW_GAMES = 10;
+    /** Back after RETURN_DAYS without a game: the rating is where it was, the next RETURN_GAMES games move it with K_NEW */
+    public const RETURN_DAYS = 30;
+    public const RETURN_GAMES = 5;
 
     /** Individual rating: weights of the parts in flag modes and in the other modes */
     public const IND_WEIGHTS = [
@@ -81,9 +88,14 @@ class CompetitiveRatings
                 $result = $g['winner'] === null ? 0.5 : ($g['winner'] === $t ? 1.0 : 0.0);
                 foreach ($members as $r) {
                     $p = $players[$r['player_key']] ?? ['rating' => self::START, 'peak' => self::START, 'games' => 0,
-                        'wins' => 0, 'losses' => 0, 'draws' => 0, 'ind' => []];
+                        'wins' => 0, 'losses' => 0, 'draws' => 0, 'ind' => [], 'back' => 0];
                     $before = $p['rating'];
-                    $k = $p['games'] < self::NEW_GAMES ? self::K_NEW : self::K;
+                    // back from a break: this game and the next ones count like a new player's
+                    if (isset($p['last']) && strtotime((string)$g['ended_at']) - strtotime((string)$p['last']) >= self::RETURN_DAYS * 86400) {
+                        $p['back'] = self::RETURN_GAMES;
+                    }
+                    $k = $p['games'] < self::NEW_GAMES || $p['back'] > 0 ? self::K_NEW : self::K;
+                    $p['back'] = max(0, $p['back'] - 1);
                     $p['rating'] = $before + $k * ($result - $expected);
                     $p['peak'] = max($p['peak'], $p['rating']);
                     $p['games']++;

@@ -8,6 +8,15 @@ return [
     'Changelog' => [
         [
             'date' => '2026-12-15',
+            'title' => 'Inter Games: play to keep your place',
+            'link' => '/competitive',
+            'items' => [
+                '**The ranking now shows players with a game in the last 30 days** (it was 90). A break never costs Elo: you keep your rating and are back on the ranking with your next game.',
+                '**Back after 30 days or more?** Your first 5 games count faster (K 40 instead of 24), so the Elo finds your level again quickly, up or down.',
+            ],
+        ],
+        [
+            'date' => '2026-12-15',
             'title' => 'Inter Games: fair play on the ranking',
             'link' => '/competitive',
             'items' => [

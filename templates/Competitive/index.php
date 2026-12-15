@@ -70,9 +70,9 @@ $badges = function (array $r) use ($profiles): string {
 
     return $html;
 };
-// days since the last game; the longer, the greyer the name: 20 / 40 / 60 / 80 days (all >= 4.5:1 on the dark ground)
+// days since the last game; the longer, the greyer the name: 7 / 14 / 21 / 26 days of the 30 on the ranking (all >= 4.5:1 on the dark ground)
 $idle = fn(array $r) => max(0, (int)floor((time() - strtotime((string)$r['last_game_at'])) / 86400));
-$shade = fn(int $d) => $d >= 80 ? 'text-[#8a8a93]' : ($d >= 60 ? 'text-zinc-400' : ($d >= 40 ? 'text-zinc-300' : ($d >= 20 ? 'text-zinc-200' : 'text-white')));
+$shade = fn(int $d) => $d >= 26 ? 'text-[#8a8a93]' : ($d >= 21 ? 'text-zinc-400' : ($d >= 14 ? 'text-zinc-300' : ($d >= 7 ? 'text-zinc-200' : 'text-white')));
 $ago = fn(int $d) => $d <= 0 ? 'today' : ($d === 1 ? '1 day ago' : $d . ' days ago');
 $indClass = fn($ind) => $ind === null ? 'text-zinc-500' : ((float)$ind >= 6 ? 'text-green-400' : ((float)$ind >= 4 ? 'text-zinc-200' : 'text-red-400'));
 // score against expected, rounded first so the sign and colour match the shown number (no "−0.0")
@@ -496,7 +496,7 @@ $metals = [['1st place', 'text-yellow-300', 'border-t-yellow-300', 'ring-yellow-
                 </table>
             </div>
             <?php if ($inactive): ?>
-                <p class="text-xs text-zinc-400"><?= $inactive ?> more without a game in the last <?= $activeDays ?> days - they are back as soon as they play.</p>
+                <p class="text-xs text-zinc-400"><?= $inactive ?> more without a game in the last <?= $activeDays ?> days - they keep their Elo and are back on the ranking as soon as they play.</p>
             <?php endif; ?>
         </section>
     <?php endif; ?>
@@ -565,6 +565,8 @@ $metals = [['1st place', 'text-yellow-300', 'border-t-yellow-300', 'ring-yellow-
                 <li><b class="text-white">Result</b>: a win is 1, a draw &frac12;, a loss 0.</li>
                 <li><b class="text-white">Change</b> = K &times; (result &minus; win chance). K is <?= (int)$k['new'] ?> for your first
                     <?= (int)$k['newGames'] ?> games (finding your level fast), then <?= (int)$k['normal'] ?>.
+                    Back after <?= (int)$k['returnDays'] ?> days or more without a game: your Elo is where you left it, and your first
+                    <?= (int)$k['returnGames'] ?> games back count with K <?= (int)$k['new'] ?> again.
                     Beating a stronger team brings more than beating a weaker one; losing to a weaker one costs more.</li>
                 <li><b class="text-white">Full line-ups only</b>: a game counts when both teams finish with the players they
                     started with. If somebody leaves, the game counts for nobody, also when a sub comes in. Somebody dropped?

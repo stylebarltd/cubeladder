@@ -19,7 +19,7 @@ class CompetitiveController extends AppController
     /** Games a player needs to be ranked: the Elo moves fast for the first ones (CompetitiveRatings::NEW_GAMES) */
     public const MIN_GAMES = 10;
     /** Ranked and provisional players: a game in the last ACTIVE_DAYS days */
-    public const ACTIVE_DAYS = 90;
+    public const ACTIVE_DAYS = 30;
 
     public function beforeFilter(EventInterface $event)
     {
@@ -104,7 +104,8 @@ class CompetitiveController extends AppController
         $viewer = $this->request->getAttribute('identity')?->id;
 
         $this->set(compact('ratings', 'provisional', 'inactive', 'games', 'players', 'example', 'profiles', 'viewer'));
-        $this->set('k', ['new' => CompetitiveRatings::K_NEW, 'normal' => CompetitiveRatings::K, 'newGames' => CompetitiveRatings::NEW_GAMES]);
+        $this->set('k', ['new' => CompetitiveRatings::K_NEW, 'normal' => CompetitiveRatings::K, 'newGames' => CompetitiveRatings::NEW_GAMES,
+            'returnDays' => CompetitiveRatings::RETURN_DAYS, 'returnGames' => CompetitiveRatings::RETURN_GAMES]);
         $this->set('minShare', CompetitiveTracker::MIN_SHARE);
         $this->set('activeDays', self::ACTIVE_DAYS);
         $this->set('servers', CompetitiveTracker::servers());
