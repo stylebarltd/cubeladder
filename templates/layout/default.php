@@ -17,7 +17,7 @@
     <?= $this->Html->meta('csrfToken', $this->request->getAttribute('csrfToken')) ?>
 
     <!-- Tailwind CSS -->
-    <?= $this->Html->css('tailwind.css?ver=2.01') ?>
+    <?= $this->Html->css('tailwind.css?ver=2.02') ?>
 
     <!-- cubeLadder icon (webroot/img/brand) -->
     <?= $this->Html->meta('icon', '/favicon.ico') ?>
@@ -73,10 +73,7 @@
                 <!-- the bar from lg on: at tablet width five links + the icons overlap the logo, there the menu button shows -->
                 <div class="hidden lg:flex items-center whitespace-nowrap lg:space-x-6 lg:text-sm xl:space-x-8 xl:text-base">
 
-                    <a href="/players" class="hover:text-zinc-500 transition">Players</a>
-                    <?php if (\App\Controller\CompetitiveController::isPublic()): ?>
-                        <a href="/competitive" class="hover:text-zinc-500 transition" title="Inter Games: the ladder of the clan match servers">Inter</a>
-                    <?php endif; ?>
+                    <a href="/players" class="hover:text-zinc-500 transition">All Time Ranking</a>
                     <a href="/players/hall_of_fame" class="hover:text-zinc-500 transition">Hall of Fame</a>
                     <a href="/games/index" class="hover:text-zinc-500 transition">Games</a>
                     <a href="/maps" class="hover:text-zinc-500 transition">Maps</a>
@@ -85,6 +82,13 @@
                 </div>
                 <div class="flex items-center gap-4">
                     <?php $onAir = !empty($liveNow['live']); ?>
+
+                    <!-- Inter Games: the ladder of the clan match servers (desktop; in the menu on phones) -->
+                    <?php if (\App\Controller\CompetitiveController::isPublic()): ?>
+                        <a href="/competitive" class="hidden md:inline-block p-2 text-amber-400 hover:text-amber-300 transition" title="Inter Games: the best of the best on the clan match servers" aria-label="Inter Games">
+                            <i class="fa-solid fa-crown"></i>
+                        </a>
+                    <?php endif; ?>
 
                     <!-- Live (desktop; in the menu on phones): slowly pulses green while a game is on air (refreshed from /live/onair) -->
                     <a href="/live" class="js-onair-link hidden md:inline-block p-2 transition <?= $onAir ? 'onair-pulse text-green-400 hover:text-green-300' : 'hover:text-zinc-500' ?>"
@@ -195,9 +199,9 @@
         <div class="lg:hidden hidden bg-zinc-900" id="mobile-menu">
             <div class="px-2 pt-2 pb-3 space-y-1">
 
-                <a href="/players" class="block px-3 py-2 hover:bg-zinc-600 rounded-md">Players</a>
+                <a href="/players" class="block px-3 py-2 hover:bg-zinc-600 rounded-md">All Time Ranking</a>
                 <?php if (\App\Controller\CompetitiveController::isPublic()): ?>
-                    <a href="/competitive" class="block px-3 py-2 hover:bg-zinc-600 rounded-md">Inter</a>
+                    <a href="/competitive" class="flex items-center gap-2 px-3 py-2 hover:bg-zinc-600 rounded-md"><i class="fa-solid fa-crown text-amber-400"></i> Inter Games</a>
                 <?php endif; ?>
                 <a href="/players/hall_of_fame" class="block px-3 py-2 hover:bg-zinc-600 rounded-md">Hall of Fame</a>
                 <a href="/games/index" class="block px-3 py-2 hover:bg-zinc-600 rounded-md">Games</a>
