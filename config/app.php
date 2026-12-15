@@ -534,8 +534,8 @@ return [
         // refuses their runs and boards. Add them back here to reopen.
         'runTabs' => ['qr'],
 
-        // Competitive ladder (/competitive): open to everyone, but not linked
-        // anywhere on purpose (only the admin nav knows the page).
+        // Competitive ladder (/competitive, "Inter Games"): open to everyone and in
+        // the main navigation while 'public' is on; off = admins only, no link.
         'competitive' => [
             'public' => true,
             // the clan match servers whose games count (CompetitiveTracker)

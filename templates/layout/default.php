@@ -17,7 +17,7 @@
     <?= $this->Html->meta('csrfToken', $this->request->getAttribute('csrfToken')) ?>
 
     <!-- Tailwind CSS -->
-    <?= $this->Html->css('tailwind.css?ver=1.99') ?>
+    <?= $this->Html->css('tailwind.css?ver=2.00') ?>
 
     <!-- cubeLadder icon (webroot/img/brand) -->
     <?= $this->Html->meta('icon', '/favicon.ico') ?>
@@ -70,9 +70,13 @@
                 <div class="flex items-center">
                     <a href="/" class="flex items-center gap-2 text-2xl md:text-3xl font-bold"><img src="/img/brand/fav-48.png" alt="" class="hidden sm:block h-8 w-8"><span><span class="text-blue-500">cube</span>Ladder</span></a>
                 </div>
-                <div class="hidden md:flex items-center whitespace-nowrap md:space-x-4 md:text-sm lg:space-x-8 lg:text-base">
+                <!-- five links: the bar from lg on (short first label until xl), below that the menu button -->
+                <div class="hidden lg:flex items-center whitespace-nowrap lg:space-x-5 lg:text-sm xl:space-x-8 xl:text-base">
 
-                    <a href="/players" class="hover:text-zinc-500 transition">All Time Ranking</a>
+                    <a href="/players" class="hover:text-zinc-500 transition"><span class="hidden xl:inline">All Time </span>Ranking</a>
+                    <?php if (\App\Controller\CompetitiveController::isPublic()): ?>
+                        <a href="/competitive" class="hover:text-zinc-500 transition">Inter Games</a>
+                    <?php endif; ?>
                     <a href="/players/hall_of_fame" class="hover:text-zinc-500 transition">Hall of Fame</a>
                     <a href="/games/index" class="hover:text-zinc-500 transition">Games</a>
                     <a href="/maps" class="hover:text-zinc-500 transition">Maps</a>
@@ -178,7 +182,7 @@
 
                 </div>
 
-                <button class="md:hidden p-2 relative" id="mobile-menu-btn">
+                <button class="lg:hidden p-2 relative" id="mobile-menu-btn">
                     <i class="fas fa-bars"></i>
                     <span class="js-onair absolute top-0.5 right-0.5 flex h-2.5 w-2.5 <?= $onAir ? '' : 'hidden' ?>">
                         <span class="js-onair-dot absolute inline-flex h-full w-full animate-ping rounded-full bg-green-400 opacity-75"></span>
@@ -188,10 +192,13 @@
             </div>
         </div>
         <!-- Mobile menu -->
-        <div class="md:hidden hidden bg-zinc-900" id="mobile-menu">
+        <div class="lg:hidden hidden bg-zinc-900" id="mobile-menu">
             <div class="px-2 pt-2 pb-3 space-y-1">
 
                 <a href="/players" class="block px-3 py-2 hover:bg-zinc-600 rounded-md">All Time Ranking</a>
+                <?php if (\App\Controller\CompetitiveController::isPublic()): ?>
+                    <a href="/competitive" class="block px-3 py-2 hover:bg-zinc-600 rounded-md">Inter Games</a>
+                <?php endif; ?>
                 <a href="/players/hall_of_fame" class="block px-3 py-2 hover:bg-zinc-600 rounded-md">Hall of Fame</a>
                 <a href="/games/index" class="block px-3 py-2 hover:bg-zinc-600 rounded-md">Games</a>
                 <a href="/live" class="flex items-center gap-2 px-3 py-2 hover:bg-zinc-600 rounded-md">

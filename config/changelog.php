@@ -8,6 +8,14 @@ return [
     'Changelog' => [
         [
             'date' => '2026-12-15',
+            'title' => 'Inter Games in the menu',
+            'link' => '/competitive',
+            'items' => [
+                '**The Inter Games ladder has its own place in the menu now**, next to the All Time Ranking: the Elo ranking of the clan match servers and their latest games.',
+            ],
+        ],
+        [
+            'date' => '2026-12-15',
             'title' => 'Inter Games: play to keep your place',
             'link' => '/competitive',
             'items' => [
