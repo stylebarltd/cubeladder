@@ -7,6 +7,14 @@
 return [
     'Changelog' => [
         [
+            'date' => '2026-12-14',
+            'title' => 'Accuracy explained',
+            'link' => '/about',
+            'items' => [
+                '**Why can accuracy be over 100%?** It is the game server\'s own number: damage done out of the damage your shots could have done, not hits out of shots. Sniper headshots do three times the damage and a grenade can hit several players. Now explained on the scoreboards (hover the number) and on the about page.',
+            ],
+        ],
+        [
             'date' => '2026-12-03',
             'title' => 'QR hunt: your colour frames your page',
             'items' => [

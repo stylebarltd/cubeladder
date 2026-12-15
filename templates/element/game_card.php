@@ -72,7 +72,7 @@ $playerRow = function (array $row) use ($flagMode, $ratioClass, $highlight, $rat
             <td class="hidden px-1 py-1 text-right text-zinc-300 md:table-cell sm:px-2"
                 title="<?= $row['accuracy'] === null ? 'not seen live' : 'damage done' ?>"><?= $row['accuracy'] !== null ? (int)$row['damage'] : '–' ?></td>
             <td class="hidden px-1 py-1 text-right text-zinc-300 sm:table-cell sm:px-2"
-                title="<?= $row['accuracy'] === null ? 'not seen live' : (int)$row['damage'] . ' damage - accuracy as the server counts it' ?>"><?= $row['accuracy'] !== null ? round($row['accuracy'] * 100) . '%' : '–' ?></td>
+                title="<?= $row['accuracy'] === null ? 'not seen live' : (int)$row['damage'] . ' damage out of the damage the shots could have done' . ($row['accuracy'] > 1 ? ' - over 100%: sniper headshots count 3x, a grenade can hit several players' : '') ?>"><?= $row['accuracy'] !== null ? round($row['accuracy'] * 100) . '%' : '–' ?></td>
         <?php endif; ?>
         <td class="px-1 py-1 sm:px-2 text-right font-bold text-sky-300 whitespace-nowrap"><?= $row['score'] ?><?php if (!empty($row['bonus'])): ?><span class="ml-1 text-[10px] font-semibold text-amber-300" title="Placement bonus: <?= $row['bonus'] === 20 ? '1st' : ($row['bonus'] === 15 ? '2nd' : '3rd') ?> place (included)">+<?= (int)$row['bonus'] ?></span><?php endif; ?></td>
         <?php if ($rated): ?>
@@ -97,7 +97,7 @@ $head = function () use ($flagMode, $rated, $withAcc) {
         <th class="px-1 py-1 sm:px-2 text-right font-normal" title="Deaths"><?= $icon('fa-solid fa-skull', 'deaths') ?></th>
         <th class="px-1 py-1 sm:px-2 text-right font-normal <?= $rated ? 'hidden sm:table-cell' : '' ?>" title="Frags / deaths">k/d</th>
         <?php if ($withAcc): ?><th class="hidden px-1 py-1 text-right font-normal md:table-cell sm:px-2" title="Damage done (seen by the live view)"><?= $icon('fa-solid fa-burst', 'damage') ?></th><?php endif; ?>
-        <?php if ($withAcc): ?><th class="hidden px-1 py-1 text-right font-normal sm:table-cell sm:px-2" title="Accuracy: damage done / damage the shots could have done (seen by the live view)"><?= $icon('fa-solid fa-bullseye', 'accuracy') ?></th><?php endif; ?>
+        <?php if ($withAcc): ?><th class="hidden px-1 py-1 text-right font-normal sm:table-cell sm:px-2" title="Accuracy as the game server counts it: damage done / damage the shots could have done, not hits / shots - sniper headshots and grenades that hit several players can push it over 100% (seen by the live view)"><?= $icon('fa-solid fa-bullseye', 'accuracy') ?></th><?php endif; ?>
         <th class="px-1 py-1 sm:px-2 text-right font-normal" title="Points">pts</th>
         <?php if ($rated): ?><th class="px-1 py-1 sm:px-2 text-right font-normal" title="CTF rating of this game, 0-10 (5.0 = an average game) - see About"><?= $icon('fa-solid fa-gauge-high', 'rating') ?></th><?php endif; ?>
         <th class="px-1 py-1 sm:px-2 text-right font-normal" title="Minutes played"><?= $icon('fa-regular fa-clock', 'minutes') ?></th>

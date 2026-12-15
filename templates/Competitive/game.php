@@ -44,7 +44,7 @@ $teamStyle = ['CLA' => ['band' => 'bg-red-600/45', 'text' => 'text-red-400'], 'R
                         <?php if ($flagMode): ?><th class="px-2 py-1 text-right">Flags</th><?php endif; ?>
                         <th class="px-2 py-1 text-right">Frags</th>
                         <th class="px-2 py-1 text-right">Deaths</th>
-                        <?php if ($hasAcc): ?><th class="px-2 py-1 text-right" title="damage done out of the damage the shots could have done">Acc</th><?php endif; ?>
+                        <?php if ($hasAcc): ?><th class="px-2 py-1 text-right" title="damage done out of the damage the shots could have done - sniper headshots and grenades that hit several players can push it over 100%">Acc</th><?php endif; ?>
                         <th class="px-2 py-1 text-right" title="individual rating of this game, 0.1 - 9.9 (5.0 = average): flags, damage, K/D, result, teamkills against the others in this game">Rtg</th>
                         <th class="px-2 py-1 text-right" title="Elo change in this game">Elo</th>
                     </tr>

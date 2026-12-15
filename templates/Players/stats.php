@@ -83,7 +83,7 @@ $kdColor = fn(float $kd) => $kd >= 1.2 ? 'text-green-400' : ($kd < 0.9 ? 'text-r
     <?php $accWeeks = array_values(array_filter($weeks, fn($w) => $w['acc'] !== null)); ?>
     <section class="<?= $panel ?> mb-6 p-5">
         <h3 class="text-lg font-bold">🎯 Accuracy over time</h3>
-        <div class="mb-3 text-xs text-zinc-400">damage dealt out of the damage your shots could have done, per week &middot; measured since Oct 2026 (<?= number_format($t['live']) ?> games)</div>
+        <div class="mb-3 text-xs text-zinc-400">damage dealt out of the damage your shots could have done (headshots and grenades can push it over 100%), per week &middot; measured since Oct 2026 (<?= number_format($t['live']) ?> games)</div>
         <?php if (!$accWeeks): ?>
             <p class="text-sm text-zinc-400">No measured games yet &ndash; this fills up with the next ones.</p>
         <?php else: $accMax = max(50, ...array_column($accWeeks, 'acc')); ?>

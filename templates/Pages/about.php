@@ -16,6 +16,7 @@ $rules = [
     '<b>the last 100</b>: ranking over the last 100 games played on our servers.',
     '<b>Hall of Fame</b>: best single game per category since <b>' . date('M Y', strtotime(\App\Controller\PlayersController::HOF_SINCE)) . '</b>, plus the best round in the <a href="/play" class="text-blue-300 hover:underline">aim trainer</a>.',
     '<b>Weekly achievements</b> are awarded every <b>Sunday</b> &ndash; the week\'s best aim trainer round is one of them.',
+    '<b>Accuracy</b> is the game server&rsquo;s own number: <b>damage done out of the damage your shots could have done</b>, not hits out of shots &ndash; the servers don&rsquo;t tell us shots. A sniper headshot does three times the damage of the shot and a grenade can hit several players, so it can go <b>over 100%</b>. Measured by the live view since Oct 2026.',
     'Teams, minutes played and final scores come from the server logs, the live view straight from the game servers (every 5 seconds).',
 ];
 ?>
