@@ -453,17 +453,16 @@ class AdminController extends AppController
             return $this->redirect(['action' => 'competitive', '?' => $this->request->getQuery()]);
         }
         if ($this->request->is('post') && ($this->request->getData('remove') !== null || $this->request->getData('restore') !== null)) {
-            // a player nobody can identify: out of the ratings (their lines stay in the games), or back in
+            // a player nobody can identify: out of this list, or back in it. Games, Elo and ranking are not touched
             $remove = $this->request->getData('remove') !== null;
             $key = (string)$this->request->getData($remove ? 'remove' : 'restore');
             $linked = $key !== '' && \Cake\Datasource\ConnectionManager::get('default')->execute(
                 'SELECT 1 FROM comp_player_stats WHERE player_key = ? AND player_id IS NOT NULL LIMIT 1', [$key])->fetchColumn(0);
             if ($remove && $linked) {
-                $this->Flash->error('This player has a ladder profile. Hide them from the ranking instead.');
+                $this->Flash->error('This player has a ladder profile and stays in the list.');
             } elseif ($key !== '') {
                 $identity->setRemoved($key, $remove);
-                (new \App\Service\CompetitiveRatings())->recalculate();
-                $this->Flash->success($remove ? 'Player deleted: no Elo and no place on the ranking. Elo recalculated.' : 'Player is back. Elo recalculated.');
+                $this->Flash->success($remove ? 'Removed from this list. Their games, Elo and ranking stay as they are.' : 'Back in this list.');
             }
 
             return $this->redirect(['action' => 'competitive', '?' => $this->request->getQuery()]);

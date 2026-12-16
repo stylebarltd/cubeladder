@@ -4,12 +4,9 @@ use Migrations\BaseMigration;
 class CompetitiveRemoved extends BaseMigration
 {
     /**
-     * Competitive players an admin deleted because nobody can tell who they
-     * are (Admin -> Competitive). Their lines stay in the games they played,
-     * but they are nobody's rating any more: no Elo, not on the ranking, like
-     * "unarmed". The name stays known (comp_aliases), so a new game under it
-     * does not bring the player back. Its own table: comp_ratings is rebuilt
-     * with every recalculation.
+     * Competitive players an admin took out of the merge list because nobody
+     * can tell who they are (Admin -> Competitive). Only that list leaves them
+     * out: their games, Elo and place on the ranking stay as they are.
      */
     public function change(): void
     {

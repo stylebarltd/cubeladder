@@ -137,7 +137,7 @@ class CompetitiveIdentity
                 $conn->execute('INSERT IGNORE INTO comp_hidden (player_key, note, created) SELECT ?, note, created FROM comp_hidden WHERE player_key = ?', [$into, $from]);
                 $conn->execute('DELETE FROM comp_hidden WHERE player_key = ?', [$from]);
             }
-            // merged into somebody: known now, whichever side was deleted
+            // merged into somebody: known now, back in the admin's list
             $conn->execute('DELETE FROM comp_removed WHERE player_key IN (?, ?)', [$from, $into]);
 
             return $conn->execute('UPDATE comp_player_stats SET player_key = ?, player_id = ? WHERE player_key = ?', [$into, $playerId, $from])->rowCount();
@@ -159,9 +159,9 @@ class CompetitiveIdentity
     }
 
     /**
-     * Deletes a player nobody can identify, or brings them back (comp_removed).
-     * Their lines stay in the games; they get no Elo and are on no ranking
-     * (CompetitiveRatings treats them like "unarmed"). Recalculate afterwards.
+     * Takes a player nobody can identify out of the admin's merge list, or puts
+     * them back (comp_removed). Only the list: games, Elo and ranking stay as
+     * they are.
      */
     public function setRemoved(string $key, bool $removed): void
     {
