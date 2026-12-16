@@ -3,7 +3,9 @@
  * Admin: the competitive players and their names, similar names next to each
  * other. Tick the ones that are one person, pick who they are (one of them, or
  * a ladder profile) and merge (CompetitiveIdentity::merge). The eye button
- * takes a player off the public ranking or puts them back (comp_hidden).
+ * takes a player off the public ranking or puts them back (comp_hidden). The
+ * bin deletes a player without a ladder profile whom nobody can identify
+ * (comp_removed): no Elo, no ranking; deleted ones show with "show deleted".
  *
  * @var \App\View\AppView $this
  * @var array $players player_key => overview row
@@ -20,6 +22,9 @@ $linked = count(array_filter($players, fn($p) => $p['profile']));
         and merge. Merged into a ladder profile, all their names become aliases of that profile. The Elo is recalculated right away.
         <i class="fa-solid fa-eye-slash"></i> takes a player off the public ranking: their games still count, they stay in the game lists
         and everybody's Elo stays the same.
+        <i class="fa-solid fa-trash"></i> deletes a player nobody can identify (only without a ladder profile): they get no Elo and no place
+        on the ranking, now and in later games under that name. Their lines stay in the games they played, and the Elo of the others in
+        those games is recalculated without them.
     </p>
 
     <div class="flex flex-wrap items-center gap-3 text-sm">
@@ -27,6 +32,7 @@ $linked = count(array_filter($players, fn($p) => $p['profile']));
                class="w-64 rounded-lg border border-white/15 bg-black/60 px-3 py-1.5 text-white placeholder-zinc-500 focus:border-white/40 focus:outline-none">
         <label class="flex items-center gap-1.5 text-zinc-300"><input type="checkbox" id="unlinked"> only without a ladder profile</label>
         <label class="flex items-center gap-1.5 text-zinc-300"><input type="checkbox" id="onlyhidden"> only hidden (<?= count(array_filter($players, fn($p) => $p['hidden'])) ?>)</label>
+        <label class="flex items-center gap-1.5 text-zinc-300"><input type="checkbox" id="showremoved"> show deleted (<?= count(array_filter($players, fn($p) => $p['removed'])) ?>)</label>
         <span id="shown" class="text-xs text-zinc-500"></span>
     </div>
 
@@ -51,10 +57,10 @@ $linked = count(array_filter($players, fn($p) => $p['profile']));
             <?php foreach ($players as $key => $p): $others = array_values(array_diff($p['names'], [$p['name']])); ?>
                 <tr class="js-row border-t border-white/5 hover:bg-white/5"
                     data-search="<?= h(mb_strtolower(implode(' ', $p['names']) . ' ' . $p['name'] . ' ' . ($p['profile']['name'] ?? ''))) ?>"
-                    data-linked="<?= $p['profile'] ? 1 : 0 ?>" data-games="<?= (int)$p['games'] ?>" data-hidden="<?= $p['hidden'] ? 1 : 0 ?>">
+                    data-linked="<?= $p['profile'] ? 1 : 0 ?>" data-games="<?= (int)$p['games'] ?>" data-hidden="<?= $p['hidden'] ? 1 : 0 ?>" data-removed="<?= $p['removed'] ? 1 : 0 ?>">
                     <td class="px-2 py-1 text-center"><input type="checkbox" name="keys[]" value="<?= h($key) ?>" class="js-pick h-4 w-4 accent-amber-400"></td>
                     <td class="px-2 py-1 text-center"><input type="radio" name="into" value="<?= h($key) ?>" class="js-into h-4 w-4 accent-amber-400" disabled></td>
-                    <td class="px-2 py-1 font-semibold<?= $p['hidden'] ? ' text-zinc-500 line-through' : '' ?>"><?= h($p['name']) ?></td>
+                    <td class="px-2 py-1 font-semibold<?= $p['hidden'] || $p['removed'] ? ' text-zinc-500 line-through' : '' ?>"><?= h($p['name']) ?></td>
                     <td class="max-w-xs truncate px-2 py-1 text-xs text-zinc-400" title="<?= h(implode(', ', $others)) ?>"><?= h(implode(', ', $others)) ?></td>
                     <td class="px-2 py-1 text-right font-mono"><?= (int)$p['games'] ?></td>
                     <td class="px-2 py-1 text-right font-mono text-amber-300"><?= $p['rating'] !== null ? (int)round($p['rating']) : '<span class="text-zinc-600">–</span>' ?></td>
@@ -64,8 +70,16 @@ $linked = count(array_filter($players, fn($p) => $p['profile']));
                             : '<span class="text-zinc-600">–</span>' ?>
                     </td>
                     <td class="px-2 py-1 text-right font-mono text-zinc-400"><?= $p['nets'] ?: '' ?></td>
-                    <td class="px-2 py-1 text-right">
-                        <?php if ($p['hidden']): ?>
+                    <td class="whitespace-nowrap px-2 py-1 text-right">
+                        <?php if ($p['removed']): ?>
+                            <button type="button" data-mode="restore" data-key="<?= h($key) ?>" data-name="<?= h($p['name']) ?>" title="Deleted. Bring this player back"
+                                    class="js-hide rounded border border-red-500/40 bg-red-500/10 px-2 py-0.5 text-xs text-red-300 hover:bg-red-500/20"><i class="fa-solid fa-trash-arrow-up mr-1"></i>deleted</button>
+                        <?php elseif (!$p['profile']): ?>
+                            <button type="button" data-mode="remove" data-key="<?= h($key) ?>" data-name="<?= h($p['name']) ?>" title="Delete: nobody can tell who this is"
+                                    class="js-hide rounded border border-white/10 px-2 py-0.5 text-xs text-zinc-500 hover:border-red-500/50 hover:text-red-300"><i class="fa-solid fa-trash"></i></button>
+                        <?php endif; ?>
+                        <?php if ($p['removed']): ?>
+                        <?php elseif ($p['hidden']): ?>
                             <button type="button" data-mode="unhide" data-key="<?= h($key) ?>" data-name="<?= h($p['name']) ?>" title="Hidden<?= $p['hidden_note'] ? ': ' . h($p['hidden_note']) : '' ?>. Put back on the ranking"
                                     class="js-hide rounded border border-red-500/40 bg-red-500/10 px-2 py-0.5 text-xs text-red-300 hover:bg-red-500/20"><i class="fa-solid fa-eye-slash mr-1"></i>hidden</button>
                         <?php else: ?>
@@ -101,6 +115,7 @@ $linked = count(array_filter($players, fn($p) => $p['profile']));
     const filter = document.getElementById('filter');
     const unlinked = document.getElementById('unlinked');
     const onlyHidden = document.getElementById('onlyhidden');
+    const showRemoved = document.getElementById('showremoved');
     const form = document.getElementById('merge-form');
     const profile = form.querySelector('[name=profile]');
     const button = document.getElementById('merge');
@@ -112,6 +127,7 @@ $linked = count(array_filter($players, fn($p) => $p['profile']));
         rows.forEach(r => {
             const show = (!q || r.dataset.search.includes(q)) && (!unlinked.checked || r.dataset.linked === '0')
                 && (!onlyHidden.checked || r.dataset.hidden === '1')
+                && (showRemoved.checked || r.dataset.removed === '0')
                 || r.querySelector('.js-pick').checked; // ticked ones stay visible
             r.hidden = !show;
             n += show;
@@ -143,6 +159,7 @@ $linked = count(array_filter($players, fn($p) => $p['profile']));
     filter.addEventListener('input', applyFilter);
     unlinked.addEventListener('change', applyFilter);
     onlyHidden.addEventListener('change', applyFilter);
+    showRemoved.addEventListener('change', applyFilter);
     form.addEventListener('change', e => { if (e.target.classList.contains('js-pick')) rows.forEach(r => r.querySelector('.js-into').checked = false); update(); });
     profile.addEventListener('input', update);
     form.addEventListener('submit', e => {
@@ -153,7 +170,11 @@ $linked = count(array_filter($players, fn($p) => $p['profile']));
     form.addEventListener('click', e => {
         const b = e.target.closest('.js-hide');
         if (!b) return;
-        if (b.dataset.mode === 'unhide') {
+        if (b.dataset.mode === 'remove') {
+            if (!confirm(`Delete ${b.dataset.name}?\nNo Elo and no place on the ranking, also for later games under this name. Their lines stay in the games.`)) return;
+        } else if (b.dataset.mode === 'restore') {
+            if (!confirm(`Bring ${b.dataset.name} back?`)) return;
+        } else if (b.dataset.mode === 'unhide') {
             if (!confirm(`Put ${b.dataset.name} back on the ranking?`)) return;
         } else {
             const note = prompt(`Take ${b.dataset.name} off the competitive ranking?\nTheir games still count and show. Note (why):`, '');

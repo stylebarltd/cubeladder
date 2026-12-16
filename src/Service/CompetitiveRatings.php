@@ -60,13 +60,17 @@ class CompetitiveRatings
             $rows[$r['comp_game_id']][] = $r;
         }
 
+        // deleted by an admin (nobody can tell who they are): like "unarmed", never a rating
+        $removed = array_flip(array_column($conn->execute('SELECT player_key FROM comp_removed')->fetchAll('assoc'), 'player_key'));
+
         $players = []; // player_key => rating, peak, games, wins, losses, draws, last, name, player_id, ind (raw scores)
         $updates = []; // stats row id => [rating_before, rating_after, team, other, expected, k, raw individual score]
         foreach ($games as $g) {
             $teams = ['CLA' => [], 'RVSF' => []];
             foreach ($rows[$g['id']] ?? [] as $r) {
                 // "unarmed" is the default name of countless players: never one player's rating
-                $nobody = strtolower((string)$r['name']) === 'unarmed' && str_starts_with((string)$r['player_key'], 'name:');
+                $nobody = isset($removed[$r['player_key']])
+                    || strtolower((string)$r['name']) === 'unarmed' && str_starts_with((string)$r['player_key'], 'name:');
                 if (!$nobody && (float)$r['share'] >= CompetitiveTracker::MIN_SHARE && isset($teams[$r['team']])) {
                     $teams[$r['team']][] = $r;
                 } else {

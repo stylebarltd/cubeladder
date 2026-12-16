@@ -137,6 +137,8 @@ class CompetitiveIdentity
                 $conn->execute('INSERT IGNORE INTO comp_hidden (player_key, note, created) SELECT ?, note, created FROM comp_hidden WHERE player_key = ?', [$into, $from]);
                 $conn->execute('DELETE FROM comp_hidden WHERE player_key = ?', [$from]);
             }
+            // merged into somebody: known now, whichever side was deleted
+            $conn->execute('DELETE FROM comp_removed WHERE player_key IN (?, ?)', [$from, $into]);
 
             return $conn->execute('UPDATE comp_player_stats SET player_key = ?, player_id = ? WHERE player_key = ?', [$into, $playerId, $from])->rowCount();
         });
@@ -153,6 +155,20 @@ class CompetitiveIdentity
         if ($hidden) {
             $conn->execute('INSERT INTO comp_hidden (player_key, note, created) VALUES (?, ?, ?)',
                 [$key, $note !== null && $note !== '' ? mb_substr($note, 0, 255) : null, date('Y-m-d H:i:s')]);
+        }
+    }
+
+    /**
+     * Deletes a player nobody can identify, or brings them back (comp_removed).
+     * Their lines stay in the games; they get no Elo and are on no ranking
+     * (CompetitiveRatings treats them like "unarmed"). Recalculate afterwards.
+     */
+    public function setRemoved(string $key, bool $removed): void
+    {
+        $conn = ConnectionManager::get('default');
+        $conn->execute('DELETE FROM comp_removed WHERE player_key = ?', [$key]);
+        if ($removed) {
+            $conn->execute('INSERT INTO comp_removed (player_key, created) VALUES (?, ?)', [$key, date('Y-m-d H:i:s')]);
         }
     }
 
@@ -198,7 +214,12 @@ class CompetitiveIdentity
                     SUBSTRING_INDEX(GROUP_CONCAT(s.name ORDER BY g.ended_at DESC SEPARATOR 0x1f), 0x1f, 1) name
              FROM comp_player_stats s INNER JOIN comp_games g ON g.id = s.comp_game_id
              GROUP BY s.player_key')->fetchAll('assoc') as $r) {
-            $players[$r['player_key']] = $r + ['names' => [], 'nets' => 0, 'rating' => null, 'hidden' => false, 'hidden_note' => null];
+            $players[$r['player_key']] = $r + ['names' => [], 'nets' => 0, 'rating' => null, 'hidden' => false, 'hidden_note' => null, 'removed' => false];
+        }
+        foreach ($conn->execute('SELECT player_key FROM comp_removed')->fetchAll('assoc') as $d) {
+            if (isset($players[$d['player_key']])) {
+                $players[$d['player_key']]['removed'] = true;
+            }
         }
         foreach ($conn->execute('SELECT player_key, note FROM comp_hidden')->fetchAll('assoc') as $h) {
             if (isset($players[$h['player_key']])) {
