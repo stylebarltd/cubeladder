@@ -37,7 +37,7 @@ trait LastGamesTrait
             ->select(['id'])
             ->where(['inaccurate' => false])
             ->orderByDesc('ended_at')
-            ->where(['started_at >=' => \App\Controller\PlayersController::HOF_SINCE])
+            ->where(['started_at >=' => \App\Controller\PlayersController::HOF_SINCE, 'duration_minutes <=' => \App\Controller\PlayersController::HOF_MAX_MINUTES])
             ->enableHydration(false)
             ->all()
             ->extract('id')

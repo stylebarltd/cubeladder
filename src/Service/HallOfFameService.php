@@ -22,7 +22,8 @@ class HallOfFameService
      * The categories, as on the page: key (topLists) => slug (the address
      * /players/hall_of_fame/<slug>), title, unit, emoji (Discord), icon
      * (HallOfFameImage: Font Awesome name or png:<weapon>). The game
-     * categories are the best single game since PlayersController::HOF_SINCE;
+     * categories are the best single game since PlayersController::HOF_SINCE
+     * (games of at most HOF_MAX_MINUTES minutes);
      * 'aim' is the best round in the browser aim trainer (AimTrainer, /play),
      * its rows have no game and no map ('scope' says what counts instead);
      * 'radar' the same for Radar, the map quiz (/radar).
@@ -136,7 +137,7 @@ class HallOfFameService
         // category) - that list made the Hall of Fame take ~25s to render.
         $gameIds = $this->fetchTable('Games')->find()
             ->select(['Games.id'])
-            ->where(['Games.started_at >=' => PlayersController::HOF_SINCE, 'Games.inaccurate' => false]);
+            ->where(['Games.started_at >=' => PlayersController::HOF_SINCE, 'Games.duration_minutes <=' => PlayersController::HOF_MAX_MINUTES, 'Games.inaccurate' => false]);
         if ($modes) {
             $gameIds->where(['Games.mode IN' => $modes]);
         }
@@ -242,7 +243,7 @@ class HallOfFameService
             ->select($select)
             ->innerJoinWith('Players')
             ->innerJoinWith('Games')
-            ->where(['Games.started_at >=' => $since, 'Players.track' => 1, 'Players.cheater' => false])
+            ->where(['Games.started_at >=' => $since, 'Games.duration_minutes <=' => PlayersController::HOF_MAX_MINUTES, 'Players.track' => 1, 'Players.cheater' => false])
             ->groupBy(['PlayerStatsPerGame.player_id'])
             ->enableHydration(false)
             ->all()
@@ -265,7 +266,7 @@ class HallOfFameService
             ->select($select)
             ->innerJoinWith('Players')
             ->innerJoinWith('Games.Maps')
-            ->where(['Games.inaccurate' => true, 'Games.started_at >=' => $since, 'Players.track' => 1, 'Players.cheater' => false])
+            ->where(['Games.inaccurate' => true, 'Games.started_at >=' => $since, 'Games.duration_minutes <=' => PlayersController::HOF_MAX_MINUTES, 'Players.track' => 1, 'Players.cheater' => false])
             ->enableHydration(false)
             ->all()
             ->toArray();

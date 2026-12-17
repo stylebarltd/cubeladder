@@ -7,6 +7,14 @@
 return [
     'Changelog' => [
         [
+            'date' => '2026-12-17',
+            'title' => 'Hall of Fame: normal-length games only',
+            'link' => '/players/hall_of_fame',
+            'items' => [
+                '**Hall of Fame records now come from games of up to 15 minutes**, the normal game length. A 60-minute game had taken the kills record at an ordinary pace. Longer games still count for the rankings, your stats and achievements.',
+            ],
+        ],
+        [
             'date' => '2026-12-15',
             'title' => 'Inter Games in the menu',
             'link' => '/competitive',

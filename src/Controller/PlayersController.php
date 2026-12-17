@@ -128,6 +128,12 @@ class PlayersController extends AppController
      */
     /** Hall of Fame: only games since this date count (start of the current ladder rules) */
     public const HOF_SINCE = '2026-03-01';
+    /**
+     * Hall of Fame: only games of at most this many minutes count (the normal game
+     * length) - a 60-minute game beat every record at a normal pace (2026-12-16).
+     * Longer games still count for the rankings and stats.
+     */
+    public const HOF_MAX_MINUTES = 15;
 
     /**
      * SQL of a Hall of Fame category's value in one game (PlayerStatsPerGame,
@@ -176,7 +182,7 @@ class PlayersController extends AppController
                 ->select($select)
                 ->innerJoinWith('Players')
                 ->innerJoinWith('Games')
-                ->where(['Games.started_at >=' => $since, 'Players.track' => 1, 'Players.cheater' => false])
+                ->where(['Games.started_at >=' => $since, 'Games.duration_minutes <=' => self::HOF_MAX_MINUTES, 'Players.track' => 1, 'Players.cheater' => false])
                 ->groupBy(['PlayerStatsPerGame.player_id'])
                 ->enableHydration(false)
                 ->all()
@@ -208,7 +214,7 @@ class PlayersController extends AppController
                         'map_name' => 'Maps.name',
                     ])
                     ->innerJoinWith('Games.Maps')
-                    ->where(['PlayerStatsPerGame.player_id' => $playerId, 'Games.started_at >=' => $since, "$expr = " . $value])
+                    ->where(['PlayerStatsPerGame.player_id' => $playerId, 'Games.started_at >=' => $since, 'Games.duration_minutes <=' => self::HOF_MAX_MINUTES, "$expr = " . $value])
                     ->orderDesc('Games.started_at')
                     ->enableHydration(false)
                     ->first();

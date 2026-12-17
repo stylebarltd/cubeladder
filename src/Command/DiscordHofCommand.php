@@ -28,6 +28,9 @@ use Throwable;
  *   bin/cake discord_hof              post what changed
  *   bin/cake discord_hof --dry-run    print it and write tmp/discord_hof_<category>.jpg,
  *                                     post and save nothing
+ *   bin/cake discord_hof --show kills --note "..."   by hand: post that category's top 10 as it
+ *                                     is now with the note as text (a corrected list), and save
+ *                                     the lists so the correction is not posted as news
  */
 class DiscordHofCommand extends Command
 {
@@ -39,7 +42,9 @@ class DiscordHofCommand extends Command
     protected function buildOptionParser(ConsoleOptionParser $parser): ConsoleOptionParser
     {
         return $parser->setDescription('Post Hall of Fame changes (top 10 per category) to the Discord #hall-of-fame channel')
-            ->addOption('dry-run', ['boolean' => true, 'help' => 'Print the changes and write the pictures to tmp/, post and save nothing']);
+            ->addOption('dry-run', ['boolean' => true, 'help' => 'Print the changes and write the pictures to tmp/, post and save nothing'])
+            ->addOption('show', ['help' => 'Post this category\'s top 10 as it is now (kills, headshot, flags, streak, slashed, gibbed, helper, aim, radar)'])
+            ->addOption('note', ['help' => 'The text of the --show post']);
     }
 
     public function execute(Arguments $args, ConsoleIo $io): ?int
@@ -65,6 +70,38 @@ class DiscordHofCommand extends Command
             }
         }
 
+        $site = rtrim((string)(Configure::read('Ladder.discord.site') ?: 'https://cubeladder.ovh'), '/');
+        $show = (string)$args->getOption('show');
+        if ($show !== '') {
+            $cat = HallOfFameService::CATEGORIES[$show] ?? null;
+            if (!$cat || empty($now[$show])) {
+                $io->err('No such Hall of Fame category, or it is empty: ' . $show);
+
+                return self::CODE_ERROR;
+            }
+            $filename = 'hall_of_fame_' . $show . '.jpg';
+            $post = [
+                'embed' => [
+                    'title' => $cat['emoji'] . ' Hall of Fame · ' . $cat['title'],
+                    'url' => $site . '/players/hall_of_fame/' . $cat['slug'],
+                    'description' => (string)$args->getOption('note'),
+                    'color' => 0xEAB308,
+                    'image' => ['url' => 'attachment://' . $filename],
+                ],
+                'filename' => $filename,
+                'jpeg' => (new HallOfFameImage())->render(HallOfFameService::card($show, $now[$show], null, [], HallOfFameImage::randomBackground())),
+            ];
+            if ($dryRun) {
+                file_put_contents(TMP . 'discord_hof_' . $show . '.jpg', $post['jpeg']);
+                $io->out($post['embed']['title'] . "\n" . $post['embed']['description'] . "\npicture: tmp/discord_hof_" . $show . '.jpg');
+            } else {
+                $this->post([$post], $site, $io);
+                file_put_contents($statePath, json_encode($now));
+            }
+
+            return self::CODE_SUCCESS;
+        }
+
         if ($before === null) {
             if (!$dryRun) {
                 file_put_contents($statePath, json_encode($now));
@@ -74,7 +111,6 @@ class DiscordHofCommand extends Command
             return self::CODE_SUCCESS;
         }
 
-        $site = rtrim((string)(Configure::read('Ladder.discord.site') ?: 'https://cubeladder.ovh'), '/');
         $posts = [];
         foreach (HallOfFameService::CATEGORIES as $key => $cat) {
             $unit = $cat['unit'];
