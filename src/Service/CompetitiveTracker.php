@@ -19,7 +19,9 @@ use Cake\Utility\Text;
  * server shows the final scoreboard for 10 seconds after the game
  * (minremain 0), polling every 5 s always catches it - and both teams
  * finished with their full line-up: as many players as the game started
- * with, each there for FULL_SHARE of it and at the end. A player who leaves
+ * with, each there for FULL_SHARE of it and at the end - on the final
+ * scoreboard, or still playing in the game's last minute (who quits when the
+ * game is over, before or while the scoreboard shows, finished it). A player who leaves
  * (a sub does not repair that) makes the game count for nobody; a short
  * disconnect with a rejoin is not leaving, also under another name: names of
  * one player (CompetitiveIdentity) in one team that followed each other are
@@ -316,13 +318,16 @@ class CompetitiveTracker
         // final numbers: the end scoreboard, else each player's last poll
         $final = $game['final'] ?? [];
         $identity = new CompetitiveIdentity();
+        // the last game minute seen: who played in it was there until the end
+        $lastMin = $final !== [] && !empty($game['mins']) ? min(array_keys($game['mins'])) : null;
         $players = [];
         foreach ($game['players'] as $name => $pl) {
             arsort($pl['teams']);
             $team = (string)array_key_first($pl['teams']);
             $row = ($final[$name] ?? null) ?: $pl['last'];
             $players[] = ['name' => (string)$name, 'ip3' => $pl['ip3'], 'team' => $team, 'row' => $row,
-                'mins' => $pl['mins'] ?? [], 'seen' => $pl['seen'], 'at_end' => isset($final[$name]),
+                'mins' => $pl['mins'] ?? [], 'seen' => $pl['seen'],
+                'at_end' => isset($final[$name]) || ($lastMin !== null && isset($pl['mins'][$lastMin])),
                 'who' => $identity->resolve((string)$name, $pl['ip3'])];
         }
         $players = array_map(fn($p) => $p + ['share' => $this->share($game, $p)], $this->joinRenames($players));
