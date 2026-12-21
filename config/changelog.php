@@ -14,6 +14,8 @@ return [
                 '**Every Inter Game has its own match card.** Share a game\'s link (the new Share button on its page) and the preview shows the map, both line-ups with flags, frags and Elo changes, the score, and the man of the match.',
                 '**The card knows what happened:** an upset, a game decided by one flag, a domination, or a player passing 1,100 Elo.',
                 '**The Inter Games ladder has a card too:** the top 3 as a podium, #4 to #10 and the latest game.',
+                '**Share buttons** on the Inter Games page: one for the ladder and one on every game of the slider.',
+                '**Results in Discord:** every Inter Game that counts is posted to the results channel with its match card when it ends.',
             ],
         ],
         [

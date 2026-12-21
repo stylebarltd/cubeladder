@@ -538,6 +538,9 @@ return [
         // the main navigation while 'public' is on; off = admins only, no link.
         'competitive' => [
             'public' => true,
+            // results of counted games (the match card) go to this Discord webhook;
+            // null = the results channel (Ladder.discord.results.webhook)
+            'results_webhook' => null,
             // the clan match servers whose games count (CompetitiveTracker)
             'servers' => ['shooty-1111', 'shooty-us-1111', 'pioac-5000', 'pioac-6000', 'mys-1111', 'mys-2222', 'mys-3333'],
         ],

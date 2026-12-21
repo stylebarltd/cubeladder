@@ -156,6 +156,11 @@ $metals = [['1st place', 'text-yellow-300', 'border-t-yellow-300', 'ring-yellow-
                 </div>
                 <h1 class="bg-gradient-to-r from-yellow-200 via-amber-300 to-orange-500 bg-clip-text text-5xl font-extrabold uppercase leading-none tracking-tight text-transparent sm:text-6xl md:text-7xl">Inter Games</h1>
                 <div aria-hidden="true" class="h-1 w-24 rounded-full bg-gradient-to-r from-amber-300 to-orange-500"></div>
+                <?php /* share: the link shows the ladder's card (CompetitiveCardImage) as its preview */ ?>
+                <button type="button" class="js-comp-share mt-1 inline-flex w-fit items-center gap-2 rounded-full border border-white/20 bg-black/50 px-4 py-2 text-sm text-white transition hover:bg-black/70"
+                        data-url="<?= h($ogSite . '/competitive') ?>" data-title="<?= h($ogTitle) ?>">
+                    <i class="fa-solid fa-share-nodes"></i> <span>Share</span>
+                </button>
             </div>
             <?php if (!$public): ?>
                 <span class="rounded-lg bg-amber-500/20 px-3 py-1.5 text-xs font-semibold text-amber-200"><i class="fa-solid fa-lock mr-1"></i>Admins only (Ladder.competitive.public is off)</span>
@@ -265,6 +270,11 @@ $metals = [['1st place', 'text-yellow-300', 'border-t-yellow-300', 'ring-yellow-
                                         <span><?php if ($afps): ?><i class="fa-solid fa-server mr-1"></i>ActionFPS<?php else: ?><?= $this->Layout->serverIcon($g['server_name']) ?: '<i class="fa-solid fa-server mr-1"></i>' ?><?= h($serverName($g['server_name'])) ?><?php endif; ?></span>
                                         <span><?= $this->Layout->gameModeIcon((string)$g['mode']) ?> &middot; <?= h($g['team_size']) ?></span>
                                     </div>
+                                    <?php /* share this game: the link shows its match card as the preview */ ?>
+                                    <button type="button" class="js-comp-share mt-3 inline-flex items-center gap-2 rounded-full border border-white/20 bg-black/50 px-4 py-2 text-sm text-white transition hover:bg-black/70"
+                                            data-url="<?= h($ogSite . '/competitive/game/' . $g['id']) ?>" data-title="<?= h($map . ' · Inter Games') ?>">
+                                        <i class="fa-solid fa-share-nodes"></i> <span>Share</span>
+                                    </button>
                                 </div>
                                 <?php if ($facts = $gameFacts($g, $players[$g['id']] ?? [], $flagMode)): ?>
                                     <ul class="flex flex-wrap gap-2 font-mono text-xs">
@@ -646,6 +656,20 @@ $metals = [['1st place', 'text-yellow-300', 'border-t-yellow-300', 'ring-yellow-
 </div>
 <script>
 (function () {
+    // share (the ladder, a game of the slider): the phone's share sheet, else copy the link
+    document.querySelectorAll('.js-comp-share').forEach(btn => btn.addEventListener('click', async () => {
+        const url = btn.dataset.url, title = btn.dataset.title, label = btn.querySelector('span');
+        try {
+            if (navigator.share) { await navigator.share({title, url}); return; }
+            await navigator.clipboard.writeText(url);
+            label.textContent = 'Link copied';
+        } catch (e) {
+            if (e && e.name === 'AbortError') return;
+            label.textContent = url;
+        }
+        setTimeout(() => { label.textContent = 'Share'; }, 2500);
+    }));
+
     const how = document.getElementById('how');
     document.querySelectorAll('[data-how]').forEach(a => a.addEventListener('click', () => { how.open = true; }));
     if (location.hash === '#how') how.open = true;

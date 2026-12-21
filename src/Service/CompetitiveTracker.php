@@ -38,6 +38,9 @@ use Cake\Utility\Text;
  *
  * Players are names + the first three parts of their IP (CompetitiveIdentity).
  *
+ * A game that counts is posted to the Discord results channel with its match
+ * card when it ends (CompetitiveResultPost).
+ *
  * While a game that started with even teams runs, a message in the on-air
  * channels links to it on the live page; it is deleted when the game ends.
  * The channels: Ladder.competitive.onair_webhook (default the "cubeladder"
@@ -372,6 +375,15 @@ class CompetitiveTracker
         }
         if ($reason === null) {
             (new CompetitiveRatings())->recalculate();
+            // the match card in the Discord results channel; never in the way of the tracker
+            try {
+                $posted = (new CompetitiveResultPost())->post($id);
+                if ($posted !== 'posted' && !str_starts_with($posted, 'no results webhook')) {
+                    \Cake\Log\Log::warning('competitive: result of ' . $id . ' not posted: ' . $posted);
+                }
+            } catch (\Throwable $e) {
+                \Cake\Log\Log::warning('competitive: result of ' . $id . ' not posted: ' . $e->getMessage());
+            }
         }
     }
 
