@@ -376,7 +376,9 @@ class CompetitiveTracker
      * it: entries of the same identity and team whose game minutes follow
      * each other (at most the minute of the change in common; two names
      * playing at the same time are two people) become one, with the minutes
-     * of both and the name and numbers of the later one (the one at the end).
+     * of both, the numbers of the later one (the one at the end) and the name
+     * played under for longer - a name first seen on the final scoreboard
+     * (ZZ|PERROS -> dog) has no game minutes at all.
      * Without this each name was there for a part only and the game did not
      * count ("a player left"), 2026-12-21.
      *
@@ -389,11 +391,12 @@ class CompetitiveTracker
         $out = [];
         foreach ($players as $p) {
             foreach ($out as $i => $o) {
-                if ($o['who']['key'] !== $p['who']['key'] || $o['team'] !== $p['team'] || !$o['mins'] || !$p['mins']
+                if ($o['who']['key'] !== $p['who']['key'] || $o['team'] !== $p['team']
                     || count(array_intersect_key($o['mins'], $p['mins'])) > 1) {
                     continue;
                 }
                 $keep = $later($p) > $later($o) ? $p : $o;
+                $keep['name'] = count($p['mins']) > count($o['mins']) ? $p['name'] : $o['name'];
                 $keep['mins'] = $o['mins'] + $p['mins'];
                 $keep['seen'] = $o['seen'] + $p['seen'];
                 $keep['at_end'] = $o['at_end'] || $p['at_end'];
