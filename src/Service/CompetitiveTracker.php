@@ -21,7 +21,9 @@ use Cake\Utility\Text;
  * finished with their full line-up: as many players as the game started
  * with, each there for FULL_SHARE of it and at the end. A player who leaves
  * (a sub does not repair that) makes the game count for nobody; a short
- * disconnect with a rejoin under the same name is not leaving. Match mode
+ * disconnect with a rejoin is not leaving, also under another name: names of
+ * one player (CompetitiveIdentity) in one team that followed each other are
+ * one player of the game (joinRenames). Match mode
  * doesn't matter for counting; it only hides damage / accuracy, which are
  * kept when the server shows them (null otherwise).
  *
@@ -313,14 +315,17 @@ class CompetitiveTracker
 
         // final numbers: the end scoreboard, else each player's last poll
         $final = $game['final'] ?? [];
+        $identity = new CompetitiveIdentity();
         $players = [];
         foreach ($game['players'] as $name => $pl) {
             arsort($pl['teams']);
             $team = (string)array_key_first($pl['teams']);
             $row = ($final[$name] ?? null) ?: $pl['last'];
             $players[] = ['name' => (string)$name, 'ip3' => $pl['ip3'], 'team' => $team, 'row' => $row,
-                'share' => $this->share($game, $pl), 'at_end' => isset($final[$name])];
+                'mins' => $pl['mins'] ?? [], 'seen' => $pl['seen'], 'at_end' => isset($final[$name]),
+                'who' => $identity->resolve((string)$name, $pl['ip3'])];
         }
+        $players = array_map(fn($p) => $p + ['share' => $this->share($game, $p)], $this->joinRenames($players));
         // a full game needs both full line-ups: nobody left, a sub is not the same game
         if ($reason === null) {
             foreach (['CLA', 'RVSF'] as $t) {
@@ -352,9 +357,8 @@ class CompetitiveTracker
             [$id, $server, $game['map'], $modeCode ?? (string)$game['mode'], gmdate('Y-m-d H:i:s', $game['started']),
              gmdate('Y-m-d H:i:s', $game['last_poll']), $game['first_min'], $size . 'v' . $size, json_encode($scores),
              $winner, $reason === null ? 1 : 0, $reason]);
-        $identity = new CompetitiveIdentity();
         foreach ($players as $p) {
-            $who = $identity->resolve($p['name'], $p['ip3']);
+            $who = $p['who'];
             $conn->execute(
                 'INSERT INTO comp_player_stats (comp_game_id, player_key, player_id, name, team, flags, frags, deaths, teamkills, damage, shot_damage, share, at_end)
                  VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)',
@@ -364,6 +368,42 @@ class CompetitiveTracker
         if ($reason === null) {
             (new CompetitiveRatings())->recalculate();
         }
+    }
+
+    /**
+     * One player under two names in a game - renamed, or back after a
+     * disconnect as "name1" (the server keeps the score) - is one player of
+     * it: entries of the same identity and team whose game minutes follow
+     * each other (at most the minute of the change in common; two names
+     * playing at the same time are two people) become one, with the minutes
+     * of both and the name and numbers of the later one (the one at the end).
+     * Without this each name was there for a part only and the game did not
+     * count ("a player left"), 2026-12-21.
+     *
+     * @param list<array> $players entries of finish()
+     * @return list<array>
+     */
+    private function joinRenames(array $players): array
+    {
+        $later = fn(array $p) => [(int)$p['at_end'], $p['row']['frags'] + $p['row']['deaths']];
+        $out = [];
+        foreach ($players as $p) {
+            foreach ($out as $i => $o) {
+                if ($o['who']['key'] !== $p['who']['key'] || $o['team'] !== $p['team'] || !$o['mins'] || !$p['mins']
+                    || count(array_intersect_key($o['mins'], $p['mins'])) > 1) {
+                    continue;
+                }
+                $keep = $later($p) > $later($o) ? $p : $o;
+                $keep['mins'] = $o['mins'] + $p['mins'];
+                $keep['seen'] = $o['seen'] + $p['seen'];
+                $keep['at_end'] = $o['at_end'] || $p['at_end'];
+                $out[$i] = $keep;
+                continue 2;
+            }
+            $out[] = $p;
+        }
+
+        return $out;
     }
 
 }
