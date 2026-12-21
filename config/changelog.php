@@ -7,6 +7,16 @@
 return [
     'Changelog' => [
         [
+            'date' => '2026-12-21',
+            'title' => 'Inter Games: match cards',
+            'link' => '/competitive',
+            'items' => [
+                '**Every Inter Game has its own match card.** Share a game\'s link (the new Share button on its page) and the preview shows the map, both line-ups with flags, frags and Elo changes, the score, and the man of the match.',
+                '**The card knows what happened:** an upset, a game decided by one flag, a domination, or a player passing 1,100 Elo.',
+                '**The Inter Games ladder has a card too:** the top 3 as a podium, #4 to #10 and the latest game.',
+            ],
+        ],
+        [
             'date' => '2026-12-17',
             'title' => 'Hall of Fame: normal-length games only',
             'link' => '/players/hall_of_fame',

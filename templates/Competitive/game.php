@@ -10,6 +10,23 @@ $flagMode = in_array($game['mode'], ['ctf', 'htf', 'tktf'], true);
 $scores = json_decode($game['team_scores'], true) ?: [];
 $map = $this->Layout->cleanMapName((string)$game['map']);
 $this->assign('title', $map . ' · Inter Games · cubeLadder');
+// link preview: the game's match card (CompetitiveCardImage); a new picture URL when the game changes
+$ogSite = rtrim((string)\Cake\Core\Configure::read('Ladder.discord.site') ?: 'https://cubeladder.ovh', '/');
+$ogCard = \App\Service\CompetitiveCards::game((string)$game['id']);
+[$ogTitle, $ogText] = \App\Service\CompetitiveCards::gameText($ogCard);
+$ogUrl = $ogSite . '/competitive/game/' . $game['id'];
+$this->start('meta'); ?>
+    <meta property="og:type" content="website">
+    <meta property="og:site_name" content="cubeLadder">
+    <meta property="og:title" content="<?= h($ogTitle) ?>">
+    <meta property="og:description" content="<?= h($ogText) ?>">
+    <meta property="og:url" content="<?= h($ogUrl) ?>">
+    <meta property="og:image" content="<?= h($ogSite . '/previews/competitive_game/' . $game['id'] . '?v=' . substr(md5((string)json_encode($ogCard)), 0, 8)) ?>">
+    <meta property="og:image:width" content="<?= \App\Service\CompetitiveCardImage::WIDTH ?>">
+    <meta property="og:image:height" content="<?= \App\Service\CompetitiveCardImage::HEIGHT ?>">
+    <meta name="twitter:card" content="summary_large_image">
+    <meta name="description" content="<?= h($ogText) ?>">
+<?php $this->end();
 $afps = ($game['source'] ?? 'live') === 'actionfps';
 $hasAcc = (bool)array_filter($players, fn($p) => (int)($p['shot_damage'] ?? 0) > 0);
 $teamStyle = ['CLA' => ['band' => 'bg-red-600/45', 'text' => 'text-red-400'], 'RVSF' => ['band' => 'bg-blue-600/45', 'text' => 'text-blue-400']];
@@ -28,6 +45,11 @@ $teamStyle = ['CLA' => ['band' => 'bg-red-600/45', 'text' => 'text-red-400'], 'R
                 <span class="text-amber-300">not counted: <?= h((string)$game['reason']) ?></span>
             <?php endif; ?>
         </p>
+        <?php /* share: the phone's share sheet, else copy the link - it shows the match card as its preview */ ?>
+        <button type="button" id="comp-share" data-url="<?= h($ogUrl) ?>" data-title="<?= h($ogTitle) ?>"
+                class="mt-4 inline-flex items-center gap-2 rounded-full border border-white/20 bg-black/50 px-4 py-2 text-sm text-white transition hover:bg-black/70">
+            <i class="fa-solid fa-share-nodes"></i> <span>Share</span>
+        </button>
     </div>
 
     <div class="grid gap-4 md:grid-cols-2">
@@ -128,3 +150,20 @@ $teamStyle = ['CLA' => ['band' => 'bg-red-600/45', 'text' => 'text-red-400'], 'R
         : 'Seen by the live view every few seconds (these servers have no logs we get): no kills by weapon' . ($hasAcc ? '.' : ', and no accuracy - the server hides it in match mode.') ?></p>
 </div>
 </div>
+<script>
+(() => {
+    const btn = document.getElementById('comp-share');
+    btn?.addEventListener('click', async () => {
+        const url = btn.dataset.url, title = btn.dataset.title, label = btn.querySelector('span');
+        try {
+            if (navigator.share) { await navigator.share({title, url}); return; }
+            await navigator.clipboard.writeText(url);
+            label.textContent = 'Link copied';
+        } catch (e) {
+            if (e && e.name === 'AbortError') return;
+            label.textContent = url;
+        }
+        setTimeout(() => { label.textContent = 'Share'; }, 2500);
+    });
+})();
+</script>

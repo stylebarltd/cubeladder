@@ -11,7 +11,7 @@ use RuntimeException;
  * photo as background (like the Hall of Fame page), the category with its
  * icon, the news as headline and the whole top 10 with values - the players
  * the news is about highlighted. GD + the bundled DejaVu / Font Awesome
- * fonts, like MapCardImage.
+ * fonts, like MapCardImage. CompetitiveCardImage draws with the same helpers.
  */
 class HallOfFameImage
 {
@@ -29,14 +29,14 @@ class HallOfFameImage
         'handshake' => 0xf2b5, 'trophy' => 0xf091, 'play' => 0xf04b, 'bullseye' => 0xf140, 'satellite-dish' => 0xf7c0,
     ];
 
-    private const GOLD = [250, 204, 21];
-    private const WHITE = [255, 255, 255];
-    private const MUTED = [161, 161, 170];
+    protected const GOLD = [250, 204, 21];
+    protected const WHITE = [255, 255, 255];
+    protected const MUTED = [161, 161, 170];
 
-    private string $regular;
-    private string $bold;
-    private string $icons;
-    private GdImage $im;
+    protected string $regular;
+    protected string $bold;
+    protected string $icons;
+    protected GdImage $im;
 
     public function __construct()
     {
@@ -135,33 +135,33 @@ class HallOfFameImage
         return $files ? $files[array_rand($files)] : null;
     }
 
-    private function background(?string $file): void
+    protected function background(?string $file): void
     {
         $src = $file && is_file($file) ? @imagecreatefromstring((string)file_get_contents($file)) : false;
         if ($src) {
             $sw = imagesx($src);
             $sh = imagesy($src);
-            $scale = max(self::WIDTH / $sw, self::HEIGHT / $sh);
-            $cw = (int)(self::WIDTH / $scale);
-            $ch = (int)(self::HEIGHT / $scale);
-            imagecopyresampled($this->im, $src, 0, 0, (int)(($sw - $cw) / 2), (int)(($sh - $ch) / 2), self::WIDTH, self::HEIGHT, $cw, $ch);
+            $scale = max(static::WIDTH / $sw, static::HEIGHT / $sh);
+            $cw = (int)(static::WIDTH / $scale);
+            $ch = (int)(static::HEIGHT / $scale);
+            imagecopyresampled($this->im, $src, 0, 0, (int)(($sw - $cw) / 2), (int)(($sh - $ch) / 2), static::WIDTH, static::HEIGHT, $cw, $ch);
             imagedestroy($src);
         } else {
-            $this->rect(0, 0, self::WIDTH, self::HEIGHT, [24, 24, 27], 0);
+            $this->rect(0, 0, static::WIDTH, static::HEIGHT, [24, 24, 27], 0);
         }
         // darker on the left, like the Hall of Fame page's gradient
-        for ($x = 0; $x < self::WIDTH; $x += 8) {
-            $alpha = (int)(25 + 40 * $x / self::WIDTH);
-            $this->rect($x, 0, 8, self::HEIGHT, [0, 0, 0], $alpha);
+        for ($x = 0; $x < static::WIDTH; $x += 8) {
+            $alpha = (int)(25 + 40 * $x / static::WIDTH);
+            $this->rect($x, 0, 8, static::HEIGHT, [0, 0, 0], $alpha);
         }
     }
 
-    private function rect(int $x, int $y, int $w, int $h, array $rgb, int $alpha): void
+    protected function rect(int $x, int $y, int $w, int $h, array $rgb, int $alpha): void
     {
         imagefilledrectangle($this->im, $x, $y, $x + $w - 1, $y + $h - 1, imagecolorallocatealpha($this->im, $rgb[0], $rgb[1], $rgb[2], $alpha));
     }
 
-    private function text(string $s, int $x, int $y, int $size, string $font, array $rgb, bool $shadow = true): void
+    protected function text(string $s, int $x, int $y, int $size, string $font, array $rgb, bool $shadow = true): void
     {
         if ($shadow) {
             imagettftext($this->im, $size, 0, $x + 2, $y + 2, imagecolorallocatealpha($this->im, 0, 0, 0, 40), $font, $s);
@@ -169,13 +169,13 @@ class HallOfFameImage
         imagettftext($this->im, $size, 0, $x, $y, imagecolorallocate($this->im, $rgb[0], $rgb[1], $rgb[2]), $font, $s);
     }
 
-    private function icon(string $name, int $x, int $baseline, int $size, array $rgb): void
+    protected function icon(string $name, int $x, int $baseline, int $size, array $rgb): void
     {
         imagettftext($this->im, $size, 0, $x, $baseline, imagecolorallocate($this->im, $rgb[0], $rgb[1], $rgb[2]),
-            $this->icons, mb_chr(self::ICONS[$name] ?? self::ICONS['trophy'], 'UTF-8'));
+            $this->icons, mb_chr(static::ICONS[$name] ?? static::ICONS['trophy'], 'UTF-8'));
     }
 
-    private function png(string $file, int $x, int $y, int $size): void
+    protected function png(string $file, int $x, int $y, int $size): void
     {
         $src = is_file($file) ? @imagecreatefrompng($file) : false;
         if (!$src) {
@@ -185,14 +185,14 @@ class HallOfFameImage
         imagedestroy($src);
     }
 
-    private function width(string $s, int $size, string $font): int
+    protected function width(string $s, int $size, string $font): int
     {
         $box = imagettfbbox($size, 0, $font, $s);
 
         return $box ? abs($box[2] - $box[0]) : 0;
     }
 
-    private function fit(string $s, int $size, int $max, ?string $font = null): string
+    protected function fit(string $s, int $size, int $max, ?string $font = null): string
     {
         $font ??= $this->bold;
         if ($this->width($s, $size, $font) <= $max) {
@@ -205,7 +205,7 @@ class HallOfFameImage
         return $s . '…';
     }
 
-    private function font(string $file): string
+    protected function font(string $file): string
     {
         foreach (self::FONT_DIRS as $dir) {
             if (is_file($dir . $file)) {

@@ -4,6 +4,8 @@ declare(strict_types=1);
 namespace App\Controller;
 
 use App\Service\AimTrainer;
+use App\Service\CompetitiveCardImage;
+use App\Service\CompetitiveCards;
 use App\Service\HallOfFameImage;
 use App\Service\HallOfFameService;
 use App\Service\SiteCardImage;
@@ -17,6 +19,8 @@ use Cake\Http\Response;
  *   /previews/ranking  the All Time Ranking's top 10
  *   /previews/hall_of_fame/<slug>  a Hall of Fame category's top 10 (HallOfFameImage)
  *   /previews/play     the aim trainer's all-time top 10 and this week's leader
+ *   /previews/competitive            the Inter Games Elo ladder (CompetitiveCardImage)
+ *   /previews/competitive_game/<id>  one Inter Game like a fight result
  * Cached on disk until something on them (or the drawing code) changes.
  */
 class PreviewsController extends AppController
@@ -116,6 +120,29 @@ class PreviewsController extends AppController
         $card = (new AimTrainer())->card();
 
         return $this->picture('play', $card, fn() => (new HallOfFameImage())->render($card), 'HallOfFameImage');
+    }
+
+    /** The Inter Games ladder: podium, #4 - #10 and the latest game */
+    public function competitive(): Response
+    {
+        if (!CompetitiveController::isPublic()) {
+            throw new NotFoundException();
+        }
+        $card = CompetitiveCards::ladder();
+
+        return $this->picture('comp-ladder', $card, fn() => (new CompetitiveCardImage())->ladder($card), 'CompetitiveCardImage');
+    }
+
+    /** One Inter Game: line-ups, score, Elo changes, the man of the match */
+    public function competitiveGame(string $id): Response
+    {
+        $card = CompetitiveController::isPublic() ? CompetitiveCards::game($id) : null;
+        if (!$card) {
+            throw new NotFoundException();
+        }
+
+        return $this->picture('comp-game-' . preg_replace('/[^a-z0-9-]/i', '', $id), $card,
+            fn() => (new CompetitiveCardImage())->game($card), 'CompetitiveCardImage');
     }
 
     /**

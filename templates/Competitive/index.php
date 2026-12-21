@@ -23,6 +23,22 @@
 use App\Service\QrHunt;
 
 $this->assign('title', 'Inter Games · cubeLadder');
+// link preview: the ladder's card (CompetitiveCardImage); a new picture URL when the ranking or the latest game changes
+$ogSite = rtrim((string)\Cake\Core\Configure::read('Ladder.discord.site') ?: 'https://cubeladder.ovh', '/');
+$ogCard = \App\Service\CompetitiveCards::ladder();
+[$ogTitle, $ogText] = \App\Service\CompetitiveCards::ladderText($ogCard);
+$this->start('meta'); ?>
+    <meta property="og:type" content="website">
+    <meta property="og:site_name" content="cubeLadder">
+    <meta property="og:title" content="<?= h($ogTitle) ?>">
+    <meta property="og:description" content="<?= h($ogText) ?>">
+    <meta property="og:url" content="<?= h($ogSite . '/competitive') ?>">
+    <meta property="og:image" content="<?= h($ogSite . '/previews/competitive?v=' . substr(md5((string)json_encode($ogCard)), 0, 8)) ?>">
+    <meta property="og:image:width" content="<?= \App\Service\CompetitiveCardImage::WIDTH ?>">
+    <meta property="og:image:height" content="<?= \App\Service\CompetitiveCardImage::HEIGHT ?>">
+    <meta name="twitter:card" content="summary_large_image">
+    <meta name="description" content="<?= h($ogText) ?>">
+<?php $this->end();
 $start = (int)\App\Controller\CompetitiveController::start();
 $serverName = fn(string $key) => $this->Layout->serverName($key);
 $name = fn(array $r) => (string)($r['profile_name'] ?? $r['name']);
