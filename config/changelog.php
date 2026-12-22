@@ -7,6 +7,16 @@
 return [
     'Changelog' => [
         [
+            'date' => '2026-12-22',
+            'title' => 'Christmas on cubeLadder',
+            'link' => '/players',
+            'items' => [
+                '**Christmas frag:** play a ladder game on 24, 25 or 26 December and you earn the Christmas badge. It shows under Specials on your player page, with the game that earned it.',
+                '**The cube wears a hat** and a little snow falls in the top bar until 1 January. The snowflake next to the logo switches the snow off.',
+                '**Snow on the Inter Games cards:** match cards and the ladder card of these days carry a snow edge and "Christmas 2026".',
+            ],
+        ],
+        [
             'date' => '2026-12-21',
             'title' => 'Inter Games: match cards',
             'link' => '/competitive',

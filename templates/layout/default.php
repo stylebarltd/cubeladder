@@ -64,11 +64,52 @@
 
 
     <!-- Navigation -->
+    <?php $season = \App\Service\Season::at(); ?>
     <nav class="bg-zinc-900 text-white shadow-lg sticky top-0 z-50">
+        <?php if ($season === \App\Service\Season::CHRISTMAS): ?>
+            <!-- Christmas (App\Service\Season): a little snow in the bar. Off for visitors who asked
+                 their system for less motion, and with the snowflake next to the logo (localStorage). -->
+            <style>
+                #season-snow { position: absolute; inset: 0; overflow: hidden; pointer-events: none; }
+                #season-snow i { position: absolute; top: -8px; left: var(--l); width: var(--s); height: var(--s); border-radius: 50%;
+                    background: #fff; opacity: var(--o); animation: season-fall var(--d) linear var(--w) infinite; }
+                @keyframes season-fall { to { transform: translate(var(--x), 80px); } }
+                html.no-snow #season-snow { display: none; }
+                html.no-snow #season-toggle { opacity: .35; }
+                @media (prefers-reduced-motion: reduce) { #season-snow, #season-toggle { display: none; } }
+            </style>
+            <script>try { if (localStorage.getItem('snow') === 'off') document.documentElement.classList.add('no-snow'); } catch (e) {}</script>
+            <div id="season-snow" aria-hidden="true">
+                <?php for ($i = 0; $i < 22; $i++):
+                    // spread by a fixed pattern: no flake jumps on a reload
+                    $n = fn(int $k): float => (crc32('snow' . $i . '-' . $k) % 1009) / 1009; ?>
+                    <i style="--l:<?= round(2 + $n(1) * 96, 1) ?>%;--s:<?= 2 + (int)($n(2) * 3) ?>px;--o:<?= round(.25 + $n(3) * .45, 2) ?>;--d:<?= round(7 + $n(4) * 9, 1) ?>s;--w:-<?= round($n(5) * 16, 1) ?>s;--x:<?= (int)($n(6) * 40 - 20) ?>px"></i>
+                <?php endfor; ?>
+            </div>
+        <?php endif; ?>
         <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
             <div class="flex justify-between h-16 items-center">
                 <div class="flex items-center">
+                    <?php if ($season === \App\Service\Season::CHRISTMAS): ?>
+                        <!-- Christmas: the cube wears a hat; the snowflake switches the snow in the bar off and on -->
+                        <a href="/" class="flex items-center gap-2 text-2xl md:text-3xl font-bold">
+                            <span class="relative hidden sm:block">
+                                <img src="/img/brand/fav-48.png" alt="" class="h-8 w-8">
+                                <svg viewBox="0 0 32 26" aria-hidden="true" style="position:absolute;left:5px;top:-11px;width:25px;height:20px;transform:rotate(8deg)">
+                                    <path d="M5 20 C6 9 14 3 22 4 C27 5 30 9 30 14 L26 13 C24 10 21 10 19 13 L24 20 Z" fill="#dc2626"/>
+                                    <path d="M22 4 C27 5 30 9 30 14 L26 13 C26 9 25 6 22 4 Z" fill="#b91c1c"/>
+                                    <rect x="2" y="18" width="25" height="7" rx="3.5" fill="#f8fafc"/>
+                                    <circle cx="29" cy="15" r="3.2" fill="#f8fafc"/>
+                                </svg>
+                            </span>
+                            <span><span class="text-blue-500">cube</span>Ladder</span>
+                        </a>
+                        <button type="button" id="season-toggle" class="p-2 text-sm" style="color:#bae6fd;margin-left:.25rem" title="Snow on / off" aria-label="Snow on / off" aria-pressed="true">
+                            <i class="fa-solid fa-snowflake"></i>
+                        </button>
+                    <?php else: ?>
                     <a href="/" class="flex items-center gap-2 text-2xl md:text-3xl font-bold"><img src="/img/brand/fav-48.png" alt="" class="hidden sm:block h-8 w-8"><span><span class="text-blue-500">cube</span>Ladder</span></a>
+                    <?php endif; ?>
                 </div>
                 <!-- the bar from lg on: at tablet width five links + the icons overlap the logo, there the menu button shows -->
                 <div class="hidden lg:flex items-center whitespace-nowrap lg:space-x-6 lg:text-sm xl:space-x-8 xl:text-base">
@@ -369,6 +410,13 @@
         refresh();
         setInterval(refresh, 30000);
     })();
+
+    // Christmas: the snowflake next to the logo switches the snow off and on
+    document.getElementById('season-toggle')?.addEventListener('click', (e) => {
+        const off = document.documentElement.classList.toggle('no-snow');
+        e.currentTarget.setAttribute('aria-pressed', off ? 'false' : 'true');
+        try { localStorage.setItem('snow', off ? 'off' : 'on'); } catch (err) {}
+    });
 
     const mobileMenuBtn = document.getElementById('mobile-menu-btn');
     const mobileMenu = document.getElementById('mobile-menu');

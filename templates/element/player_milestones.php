@@ -94,6 +94,7 @@ $totalTiers = array_sum(array_map(fn($d) => count($d['tiers']), MilestoneService
                 $count = match ($key) {
                     'untouchable' => (int)($progress['untouchable'] ?? 0),
                     'hattrick' => (int)($progress['hattricks'] ?? 0),
+                    'christmas' => (int)($progress['christmas'] ?? 0),
                     default => 0,
                 };
                 ?>

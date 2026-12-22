@@ -524,6 +524,10 @@ return [
         // enabled locally via app_local.php).
         'streakBanner' => false,
 
+        // Seasonal look (App\Service\Season): 'auto' = by date (Christmas, 20 Dec - 1 Jan),
+        // 'christmas' = always on (to look at it), false = never.
+        'season' => 'auto',
+
         // Protected clan tags (App\Service\ClanTags): only the profiles an admin
         // ticked as a member on their page are shown with the tag; everyone
         // else plays on, shown without it ("ZZ|Ducky" -> "Ducky").

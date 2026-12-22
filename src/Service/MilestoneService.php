@@ -55,6 +55,8 @@ class MilestoneService
         'untouchable'    => ['label' => 'Untouchable',       'text' => '10+ kills and no death in a game', 'icon' => 'fa-ghost'],
         'hattrick'       => ['label' => 'Hat-trick',         'text' => '3 flags scored in one game',       'icon' => 'fa-hat-wizard'],
         'super_hattrick' => ['label' => 'Super hat-trick',   'text' => '5 flags scored in one game',       'icon' => 'fa-wand-magic-sparkles'],
+        // seasonal: Season::isBadgeDay(), announced in Discord by CalculateMilestones
+        'christmas'      => ['label' => 'Christmas frag',    'text' => 'a game on 24, 25 or 26 December',  'icon' => 'fa-gift'],
     ];
 
     private const MARATHON_GAMES = 20;
@@ -194,6 +196,10 @@ class MilestoneService
             if ((int)$row['scored'] >= 5) {
                 $special('super_hattrick');
             }
+            if (Season::isBadgeDay($at)) {
+                $state['christmas'][substr($at, 0, 4)] = true;
+                $special('christmas', 'Christmas ' . substr($at, 0, 4));
+            }
         }
         if ($player !== null) {
             $progress[$player] = $this->summary($state, $ladderServers);
@@ -214,7 +220,7 @@ class MilestoneService
         return [
             'minutes' => 0, 'kills' => 0, 'headshots' => 0, 'knife' => 0, 'gibs' => 0, 'flags' => 0,
             'returns' => 0, 'steals' => 0, 'games' => 0, 'days' => [], 'maps' => [], 'servers' => [],
-            'wins' => 0, 'streak' => 0, 'best_streak' => 0, 'mvp' => 0, 'untouchable' => 0, 'hattricks' => 0,
+            'wins' => 0, 'streak' => 0, 'best_streak' => 0, 'mvp' => 0, 'untouchable' => 0, 'hattricks' => 0, 'christmas' => [],
             'tier' => [], 'special' => [],
         ];
     }
@@ -246,6 +252,7 @@ class MilestoneService
             'servers_needed' => count($ladderServers),
             'untouchable' => $s['untouchable'],
             'hattricks' => $s['hattricks'],
+            'christmas' => count($s['christmas']),
         ];
     }
 }

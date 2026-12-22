@@ -21,7 +21,7 @@ class CompetitiveCardImage extends HallOfFameImage
     public const WIDTH = 1200;
     public const HEIGHT = 630;
 
-    public const ICONS = parent::ICONS + ['crown' => 0xf521, 'star' => 0xf005, 'arrow-up' => 0xf062, 'user' => 0xf007];
+    public const ICONS = parent::ICONS + ['crown' => 0xf521, 'star' => 0xf005, 'arrow-up' => 0xf062, 'user' => 0xf007, 'snowflake' => 0xf2dc];
 
     private const RED = [248, 113, 113];
     private const BLUE = [96, 165, 250];
@@ -36,14 +36,15 @@ class CompetitiveCardImage extends HallOfFameImage
      *   winner (CLA|RVSF|null),
      *   teams: CLA / RVSF => [elo (int|null), players: list of
      *   [name, picture (file|null), flags, frags, delta (float|null), mvp (bool)]],
-     *   mvp: [name, text, short text]|null, note (string|null), footer
+     *   mvp: [name, text, short text]|null, note (string|null), footer,
+     *   season (string|null: "CHRISTMAS 2026" = snow on the card)
      * @return string JPEG bytes
      */
     public function game(array $c): string
     {
         $w = self::WIDTH;
         $pad = 44;
-        $this->start($c['background'] ?? null, 'INTER GAMES');
+        $this->start($c['background'] ?? null, 'INTER GAMES', $c['season'] ?? null);
 
         // the map and where / when
         $meta = (string)$c['meta'];
@@ -169,14 +170,14 @@ class CompetitiveCardImage extends HallOfFameImage
 
     /**
      * @param array $c subtitle, background (file|null), rows: list of [pos, name, picture (file|null),
-     *   rating (int), record ("22 - 20")], latest (string|null), footer
+     *   rating (int), record ("22 - 20")], latest (string|null), footer, season (string|null)
      * @return string JPEG bytes
      */
     public function ladder(array $c): string
     {
         $w = self::WIDTH;
         $pad = 44;
-        $this->start($c['background'] ?? null, 'ELO LADDER');
+        $this->start($c['background'] ?? null, 'ELO LADDER', $c['season'] ?? null);
 
         $this->icon('crown', $pad, 140, 44, self::GOLD);
         $this->text('INTER GAMES', $pad + 76, 140, 50, $this->bold, self::WHITE);
@@ -236,12 +237,15 @@ class CompetitiveCardImage extends HallOfFameImage
     }
 
     /** The canvas: background (darker than the Hall of Fame's - panels lie on it), brand and the tag with the crown */
-    private function start(?string $background, string $tag): void
+    private function start(?string $background, string $tag, ?string $season = null): void
     {
         $this->im = imagecreatetruecolor(self::WIDTH, self::HEIGHT);
         imagealphablending($this->im, true);
         $this->background($background);
         $this->rect(0, 0, self::WIDTH, self::HEIGHT, [9, 9, 11], 74);
+        if ($season) {
+            $this->snow($season);
+        }
 
         $pad = 44;
         $this->text('cube', $pad, 62, 25, $this->bold, [59, 130, 246]);
@@ -249,6 +253,38 @@ class CompetitiveCardImage extends HallOfFameImage
         $tw = $this->width($tag, 19, $this->bold);
         $this->icon('crown', self::WIDTH - $pad - $tw - 36, 60, 19, self::GOLD);
         $this->text($tag, self::WIDTH - $pad - $tw, 60, 19, $this->bold, self::GOLD);
+    }
+
+    /**
+     * Christmas: falling snow behind the panels, a snow edge along the top
+     * and the season's name between the brand and the tag. The same snow on
+     * every card (no random numbers: a card is drawn once and cached).
+     */
+    private function snow(string $label): void
+    {
+        imageantialias($this->im, true);
+        // a number 0..1 from a counter
+        $n = fn(int $i): float => (crc32('snow' . $i) % 100003) / 100003;
+        for ($i = 0; $i < 110; $i++) {
+            $r = 2 + (int)($n($i) * 5);
+            imagefilledellipse($this->im, (int)($n($i + 500) * self::WIDTH), (int)($n($i + 900) * self::HEIGHT), $r, $r,
+                imagecolorallocatealpha($this->im, 255, 255, 255, 40 + (int)($n($i + 1300) * 60)));
+        }
+        // the edge: overlapping heaps, some with a drip
+        $white = imagecolorallocate($this->im, 248, 250, 252);
+        for ($x = -20, $i = 0; $x < self::WIDTH + 20; $i++) {
+            $bw = 46 + (int)($n($i + 2000) * 60);
+            $bh = 18 + (int)($n($i + 2400) * 22);
+            imagefilledellipse($this->im, $x + intdiv($bw, 2), 0, $bw, $bh, $white);
+            $x += (int)($bw * 0.72);
+        }
+        $this->rect(0, 0, self::WIDTH, 5, [248, 250, 252], 0);
+
+        $ice = [186, 230, 253];
+        $lw = $this->width($label, 15, $this->bold);
+        $x = (int)((self::WIDTH - $lw - 28) / 2);
+        $this->icon('snowflake', $x, 60, 16, $ice);
+        $this->text($label, $x + 28, 60, 15, $this->bold, $ice);
     }
 
     /** The gold strip at the bottom; $draw(y, left, right) fills it */

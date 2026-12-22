@@ -85,9 +85,58 @@ class CalculateMilestonesCommand extends Command
 
         if (!$args->getOption('no-announce')) {
             $this->announce($new, $io);
+            $this->announceChristmas($new, $io);
         }
 
         return self::CODE_SUCCESS;
+    }
+
+    /**
+     * One quiet Discord line for the tracked players who just earned the
+     * "Christmas frag" special (a ladder game on 24, 25 or 26 December).
+     */
+    private function announceChristmas(array $new, ConsoleIo $io): void
+    {
+        $webhook = Configure::read('Ladder.discord.achievements.webhook') ?: Configure::read('Ladder.discord.results.webhook');
+        $since = date('Y-m-d H:i:s', strtotime('-' . self::ANNOUNCE_DAYS . ' days'));
+        $ids = array_values(array_unique(array_column(array_filter($new,
+            fn($m) => $m['milestone'] === 'christmas' && $m['reached_at'] >= $since), 'player_id')));
+        if (!$webhook || !$ids) {
+            return;
+        }
+        $site = rtrim((string)(Configure::read('Ladder.discord.site') ?: 'https://cubeladder.ovh'), '/');
+        $names = [];
+        $length = 0;
+        $players = $this->fetchTable('Players')->find()->select(['id', 'name'])
+            ->where(['id IN' => $ids, 'track' => 1])->orderBy(['name' => 'ASC'])->all()->toList();
+        foreach ($players as $i => $p) {
+            $link = sprintf('[%s](%s/players/view/%s)', strtr((string)$p->name, ['[' => '(', ']' => ')', '*' => "\u{2217}", '`' => "\u{2CB}"]), $site, $p->id);
+            if ($length + strlen($link) > 3500) {
+                $names[] = sprintf('and %d more', count($players) - $i);
+                break;
+            }
+            $names[] = $link;
+            $length += strlen($link) + 2;
+        }
+        if (!$names) {
+            return;
+        }
+        try {
+            $res = (new Client(['timeout' => 15]))->post($webhook . '?wait=true', (string)json_encode([
+                'username' => 'cubeLadder Milestones',
+                'avatar_url' => $site . '/img/brand/cubeladder-discord-icon-512.png',
+                'embeds' => [[
+                    'title' => "\u{1F384} Christmas frag",
+                    'description' => 'Played a ladder game over Christmas and earned the badge: ' . implode(', ', $names),
+                    'color' => 0xDC2626,
+                ]],
+                'allowed_mentions' => ['parse' => []],
+                'flags' => 4096, // SUPPRESS_NOTIFICATIONS
+            ]), ['type' => 'json']);
+            $io->out($res->isOk() ? 'Announced ' . count($players) . ' Christmas frag(s)' : 'Discord: HTTP ' . $res->getStatusCode());
+        } catch (Throwable $e) {
+            $io->err('Discord: ' . $e->getMessage());
+        }
     }
 
     /**

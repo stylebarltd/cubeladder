@@ -151,6 +151,8 @@ class CompetitiveCards
             ]))] : null,
             'note' => $note,
             'footer' => 'cubeladder.ovh/competitive',
+            // a game played at Christmas keeps its snow
+            'season' => Season::at((string)$game['started_at']) ? Season::label((string)$game['started_at']) : null,
         ];
     }
 
@@ -203,6 +205,7 @@ class CompetitiveCards
             'rows' => $rows,
             'latest' => $latest,
             'footer' => 'cubeladder.ovh/competitive',
+            'season' => Season::at() ? Season::label() : null,
         ];
     }
 
