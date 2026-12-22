@@ -15,13 +15,16 @@ $ogSite = rtrim((string)\Cake\Core\Configure::read('Ladder.discord.site') ?: 'ht
 $ogCard = \App\Service\CompetitiveCards::game((string)$game['id']);
 [$ogTitle, $ogText] = \App\Service\CompetitiveCards::gameText($ogCard);
 $ogUrl = $ogSite . '/competitive/game/' . $game['id'];
+$ogVersion = substr(md5((string)json_encode($ogCard)), 0, 8);
+// the map behind the page, as on the ladder games' pages and in the slider of /competitive
+$mapBg = $this->Layout->mapImage((string)$game['map'], (string)$game['id']);
 $this->start('meta'); ?>
     <meta property="og:type" content="website">
     <meta property="og:site_name" content="cubeLadder">
     <meta property="og:title" content="<?= h($ogTitle) ?>">
     <meta property="og:description" content="<?= h($ogText) ?>">
     <meta property="og:url" content="<?= h($ogUrl) ?>">
-    <meta property="og:image" content="<?= h($ogSite . '/previews/competitive_game/' . $game['id'] . '?v=' . substr(md5((string)json_encode($ogCard)), 0, 8)) ?>">
+    <meta property="og:image" content="<?= h($ogSite . '/previews/competitive_game/' . $game['id'] . '?v=' . $ogVersion) ?>">
     <meta property="og:image:width" content="<?= \App\Service\CompetitiveCardImage::WIDTH ?>">
     <meta property="og:image:height" content="<?= \App\Service\CompetitiveCardImage::HEIGHT ?>">
     <meta name="twitter:card" content="summary_large_image">
@@ -31,7 +34,8 @@ $afps = ($game['source'] ?? 'live') === 'actionfps';
 $hasAcc = (bool)array_filter($players, fn($p) => (int)($p['shot_damage'] ?? 0) > 0);
 $teamStyle = ['CLA' => ['band' => 'bg-red-600/45', 'text' => 'text-red-400'], 'RVSF' => ['band' => 'bg-blue-600/45', 'text' => 'text-blue-400']];
 ?>
-<div class="relative min-h-[calc(100svh-4rem)] bg-zinc-950 text-white">
+<div class="relative min-h-[calc(100svh-4rem)] bg-zinc-950 bg-cover bg-center bg-fixed text-white"
+     style="background-image: linear-gradient(to bottom, rgba(0,0,0,.55), rgba(0,0,0,.8)), url('<?= h($mapBg) ?>');">
 <div class="mx-auto flex w-full max-w-5xl flex-col gap-5 px-4 py-6 md:px-10 md:py-8">
     <div>
         <a href="<?= $this->Url->build(['action' => 'index']) ?>" class="text-sm text-zinc-400 hover:text-white"><i class="fa-solid fa-chevron-left mr-1"></i>Inter Games</a>
@@ -45,11 +49,16 @@ $teamStyle = ['CLA' => ['band' => 'bg-red-600/45', 'text' => 'text-red-400'], 'R
                 <span class="text-amber-300">not counted: <?= h((string)$game['reason']) ?></span>
             <?php endif; ?>
         </p>
-        <?php /* share: the phone's share sheet, else copy the link - it shows the match card as its preview */ ?>
-        <button type="button" id="comp-share" data-url="<?= h($ogUrl) ?>" data-title="<?= h($ogTitle) ?>"
-                class="mt-4 inline-flex items-center gap-2 rounded-full border border-white/20 bg-black/50 px-4 py-2 text-sm text-white transition hover:bg-black/70">
-            <i class="fa-solid fa-share-nodes"></i> <span>Share</span>
-        </button>
+        <?php /* share: the link shows the match card as its preview */ ?>
+        <div class="mt-4">
+            <?= $this->element('comp_share', [
+                'url' => $ogUrl,
+                'card' => '/previews/competitive_game/' . $game['id'] . '?v=' . $ogVersion,
+                'text' => sprintf('Inter Game on %s (%s): CLA %d : %d RVSF', $game['map'], $game['team_size'], $ogCard['score'][0], $ogCard['score'][1]),
+                'file' => 'cubeladder-inter-game-' . $game['map'] . '.jpg',
+                'label' => 'Share this game',
+            ]) ?>
+        </div>
     </div>
 
     <div class="grid gap-4 md:grid-cols-2">
@@ -150,20 +159,3 @@ $teamStyle = ['CLA' => ['band' => 'bg-red-600/45', 'text' => 'text-red-400'], 'R
         : 'Seen by the live view every few seconds (these servers have no logs we get): no kills by weapon' . ($hasAcc ? '.' : ', and no accuracy - the server hides it in match mode.') ?></p>
 </div>
 </div>
-<script>
-(() => {
-    const btn = document.getElementById('comp-share');
-    btn?.addEventListener('click', async () => {
-        const url = btn.dataset.url, title = btn.dataset.title, label = btn.querySelector('span');
-        try {
-            if (navigator.share) { await navigator.share({title, url}); return; }
-            await navigator.clipboard.writeText(url);
-            label.textContent = 'Link copied';
-        } catch (e) {
-            if (e && e.name === 'AbortError') return;
-            label.textContent = url;
-        }
-        setTimeout(() => { label.textContent = 'Share'; }, 2500);
-    });
-})();
-</script>

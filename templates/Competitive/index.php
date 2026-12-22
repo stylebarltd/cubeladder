@@ -27,13 +27,21 @@ $this->assign('title', 'Inter Games · cubeLadder');
 $ogSite = rtrim((string)\Cake\Core\Configure::read('Ladder.discord.site') ?: 'https://cubeladder.ovh', '/');
 $ogCard = \App\Service\CompetitiveCards::ladder();
 [$ogTitle, $ogText] = \App\Service\CompetitiveCards::ladderText($ogCard);
+$ogVersion = substr(md5((string)json_encode($ogCard)), 0, 8);
+// the words a shared game goes out with: "ac_shine 3v3 · CLA 9 : 8 RVSF"
+$shareText = function (array $g): string {
+    $sc = json_decode((string)$g['team_scores'], true) ?: [];
+    $what = in_array($g['mode'], ['ctf', 'htf', 'tktf'], true) ? 'flags' : 'frags';
+
+    return sprintf('Inter Game on %s (%s): CLA %d : %d RVSF', $g['map'], $g['team_size'], $sc['CLA'][$what] ?? 0, $sc['RVSF'][$what] ?? 0);
+};
 $this->start('meta'); ?>
     <meta property="og:type" content="website">
     <meta property="og:site_name" content="cubeLadder">
     <meta property="og:title" content="<?= h($ogTitle) ?>">
     <meta property="og:description" content="<?= h($ogText) ?>">
     <meta property="og:url" content="<?= h($ogSite . '/competitive') ?>">
-    <meta property="og:image" content="<?= h($ogSite . '/previews/competitive?v=' . substr(md5((string)json_encode($ogCard)), 0, 8)) ?>">
+    <meta property="og:image" content="<?= h($ogSite . '/previews/competitive?v=' . $ogVersion) ?>">
     <meta property="og:image:width" content="<?= \App\Service\CompetitiveCardImage::WIDTH ?>">
     <meta property="og:image:height" content="<?= \App\Service\CompetitiveCardImage::HEIGHT ?>">
     <meta name="twitter:card" content="summary_large_image">
@@ -156,11 +164,17 @@ $metals = [['1st place', 'text-yellow-300', 'border-t-yellow-300', 'ring-yellow-
                 </div>
                 <h1 class="bg-gradient-to-r from-yellow-200 via-amber-300 to-orange-500 bg-clip-text text-5xl font-extrabold uppercase leading-none tracking-tight text-transparent sm:text-6xl md:text-7xl">Inter Games</h1>
                 <div aria-hidden="true" class="h-1 w-24 rounded-full bg-gradient-to-r from-amber-300 to-orange-500"></div>
-                <?php /* share: the link shows the ladder's card (CompetitiveCardImage) as its preview */ ?>
-                <button type="button" class="js-comp-share mt-1 inline-flex w-fit items-center gap-2 rounded-full border border-white/20 bg-black/50 px-4 py-2 text-sm text-white transition hover:bg-black/70"
-                        data-url="<?= h($ogSite . '/competitive') ?>" data-title="<?= h($ogTitle) ?>">
-                    <i class="fa-solid fa-share-nodes"></i> <span>Share</span>
-                </button>
+                <?php /* share the ladder: the link carries the card's version, so messengers that cached an older
+                         preview of /competitive (or the site card from before the ladder had one) load this one */ ?>
+                <div class="mt-1">
+                    <?= $this->element('comp_share', [
+                        'url' => $ogSite . '/competitive?v=' . $ogVersion,
+                        'card' => '/previews/competitive?v=' . $ogVersion,
+                        'text' => 'Inter Games: the Elo ladder of AssaultCube clan matches',
+                        'file' => 'cubeladder-inter-games.jpg',
+                        'label' => 'Share the ladder',
+                    ]) ?>
+                </div>
             </div>
             <?php if (!$public): ?>
                 <span class="rounded-lg bg-amber-500/20 px-3 py-1.5 text-xs font-semibold text-amber-200"><i class="fa-solid fa-lock mr-1"></i>Admins only (Ladder.competitive.public is off)</span>
@@ -188,7 +202,21 @@ $metals = [['1st place', 'text-yellow-300', 'border-t-yellow-300', 'ring-yellow-
     <section class="flex flex-col gap-3.5" aria-roledescription="carousel" aria-label="Recent games">
         <div class="flex flex-wrap items-baseline justify-between gap-2">
             <h2 class="text-2xl font-extrabold tracking-wide">Recent games</h2>
-            <?php if ($games): ?><span id="games-count" class="font-mono text-sm text-zinc-400" aria-live="polite">1 / <?= count($games) ?></span><?php endif; ?>
+            <?php if ($games): ?>
+                <div class="flex items-center gap-3">
+                    <?php /* share the game the slider shows: the script below points the menu at it */ ?>
+                    <?= $this->element('comp_share', [
+                        'id' => 'games-share',
+                        'url' => $ogSite . '/competitive/game/' . $games[0]['id'],
+                        'card' => '/previews/competitive_game/' . $games[0]['id'],
+                        'text' => $shareText($games[0]),
+                        'file' => 'cubeladder-inter-game-' . $games[0]['map'] . '.jpg',
+                        'label' => 'Share this game',
+                        'align' => 'right',
+                    ]) ?>
+                    <span id="games-count" class="font-mono text-sm text-zinc-400" aria-live="polite">1 / <?= count($games) ?></span>
+                </div>
+            <?php endif; ?>
         </div>
         <?php if (!$games): ?>
             <p class="text-sm text-zinc-400">No games yet &ndash; they show up here as soon as one ends.</p>
@@ -258,7 +286,10 @@ $metals = [['1st place', 'text-yellow-300', 'border-t-yellow-300', 'ring-yellow-
                         foreach ($players[$g['id']] ?? [] as $p) {
                             $teams[$p['team']][] = $p;
                         } ?>
-                        <article class="relative w-full shrink-0 snap-start overflow-hidden bg-zinc-900" aria-roledescription="slide" aria-label="<?= $n + 1 ?> of <?= count($games) ?>: <?= h($map) ?>">
+                        <article class="relative w-full shrink-0 snap-start overflow-hidden bg-zinc-900"
+                                 data-share-url="<?= h($ogSite . '/competitive/game/' . $g['id']) ?>" data-share-card="/previews/competitive_game/<?= h($g['id']) ?>"
+                                 data-share-text="<?= h($shareText($g)) ?>" data-share-file="cubeladder-inter-game-<?= h($g['map']) ?>.jpg"
+                                 aria-roledescription="slide" aria-label="<?= $n + 1 ?> of <?= count($games) ?>: <?= h($map) ?>">
                             <img src="<?= $this->Layout->mapImage((string)$g['map'], (string)$g['id']) ?>" alt="" loading="lazy" class="absolute inset-0 h-full w-full object-cover">
                             <div class="absolute inset-0 bg-gradient-to-b from-black/50 via-black/10 to-black/60"></div>
                             <div class="relative z-10 flex min-h-[520px] flex-col gap-4 px-4 py-5 md:px-16 md:py-6">
@@ -270,11 +301,6 @@ $metals = [['1st place', 'text-yellow-300', 'border-t-yellow-300', 'ring-yellow-
                                         <span><?php if ($afps): ?><i class="fa-solid fa-server mr-1"></i>ActionFPS<?php else: ?><?= $this->Layout->serverIcon($g['server_name']) ?: '<i class="fa-solid fa-server mr-1"></i>' ?><?= h($serverName($g['server_name'])) ?><?php endif; ?></span>
                                         <span><?= $this->Layout->gameModeIcon((string)$g['mode']) ?> &middot; <?= h($g['team_size']) ?></span>
                                     </div>
-                                    <?php /* share this game: the link shows its match card as the preview */ ?>
-                                    <button type="button" class="js-comp-share mt-3 inline-flex items-center gap-2 rounded-full border border-white/20 bg-black/50 px-4 py-2 text-sm text-white transition hover:bg-black/70"
-                                            data-url="<?= h($ogSite . '/competitive/game/' . $g['id']) ?>" data-title="<?= h($map . ' · Inter Games') ?>">
-                                        <i class="fa-solid fa-share-nodes"></i> <span>Share</span>
-                                    </button>
                                 </div>
                                 <?php if ($facts = $gameFacts($g, $players[$g['id']] ?? [], $flagMode)): ?>
                                     <ul class="flex flex-wrap gap-2 font-mono text-xs">
@@ -656,20 +682,6 @@ $metals = [['1st place', 'text-yellow-300', 'border-t-yellow-300', 'ring-yellow-
 </div>
 <script>
 (function () {
-    // share (the ladder, a game of the slider): the phone's share sheet, else copy the link
-    document.querySelectorAll('.js-comp-share').forEach(btn => btn.addEventListener('click', async () => {
-        const url = btn.dataset.url, title = btn.dataset.title, label = btn.querySelector('span');
-        try {
-            if (navigator.share) { await navigator.share({title, url}); return; }
-            await navigator.clipboard.writeText(url);
-            label.textContent = 'Link copied';
-        } catch (e) {
-            if (e && e.name === 'AbortError') return;
-            label.textContent = url;
-        }
-        setTimeout(() => { label.textContent = 'Share'; }, 2500);
-    }));
-
     const how = document.getElementById('how');
     document.querySelectorAll('[data-how]').forEach(a => a.addEventListener('click', () => { how.open = true; }));
     if (location.hash === '#how') how.open = true;
@@ -686,6 +698,12 @@ $metals = [['1st place', 'text-yellow-300', 'border-t-yellow-300', 'ring-yellow-
         prev.disabled = i <= 0;
         next.disabled = i >= total - 1;
         count.textContent = (i + 1) + ' / ' + total;
+        // the share menu in the heading shares the game shown
+        const share = document.getElementById('games-share'), d = slider.children[i]?.dataset;
+        if (share && d && share.dataset.url !== d.shareUrl) {
+            share.open = false;
+            Object.assign(share.dataset, {url: d.shareUrl, card: d.shareCard, text: d.shareText, file: d.shareFile});
+        }
     };
     prev.addEventListener('click', () => go(index() - 1));
     next.addEventListener('click', () => go(index() + 1));
