@@ -175,6 +175,7 @@ class GamesTable extends Table
                 'kd_ratio' => (float)$stat->kd_ratio,
                 // kills in a row without dying (stored for games since Oct 2026, 0 before)
                 'streak' => (int)$stat->longest_streak,
+                'headshots' => (int)$stat->headshot,
                 'score' => (int)$stat->total_score,
                 'bonus' => (int)$stat->bonus, // placement bonus, included in score (bin/cake PlacementBonus)
                 'minutes' => $stat->minutes_played,

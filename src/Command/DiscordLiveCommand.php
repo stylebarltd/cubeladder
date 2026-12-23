@@ -34,6 +34,8 @@ class DiscordLiveCommand extends Command
     public const COMP_EVERY = 5;
     /** ... while a game is in its last minute (CompetitiveTracker::closing()): its final scoreboard shows for 10 s */
     public const COMP_EVERY_END = 2;
+    /** Seconds the Discord feeds wait at most while a game is in its last minute, so the tracker polls without gaps */
+    public const COMP_FEEDS_WAIT = 120;
     /** With --for: minutes a run goes on past its end while a game is in its last minute (pauses stop the clock) */
     public const COMP_EXTEND = 3;
 
@@ -131,13 +133,27 @@ class DiscordLiveCommand extends Command
             }
         };
         $extended = 0;
+        $closingSince = null;
 
         do {
             $started = time();
             $failed = false;
-            foreach ($services as $name => $service) {
-                // also before and between the feeds: their updates take seconds, and a run starts with them
+            // the Inter Games tracker comes first: a feed update takes up to 10 s without a poll, as long as a
+            // final scoreboard shows. While a game is in its last minute the Discord feeds (and the live stats
+            // that ride on their polls) wait, at most a minute or so per game; the tracker polls on (waitUntil)
+            $compTick();
+            // ... but not for longer than COMP_FEEDS_WAIT: a paused clan game stands in its last minute for long
+            $closingSince = $tracker !== null && $tracker->closing() ? ($closingSince ?? time()) : null;
+            $paused = $closingSince !== null && time() - $closingSince < self::COMP_FEEDS_WAIT;
+            if ($paused) {
+                $io->out('[' . date('H:i:s') . '] feeds wait: an Inter Game is ending');
+            }
+            foreach ($paused ? [] : $services as $name => $service) {
+                // also between the feeds: their updates take seconds
                 $compTick();
+                if ($closingSince === null && $tracker !== null && $tracker->closing()) {
+                    break; // a game just entered its last minute: the other feeds wait too
+                }
                 try {
                     // countdown in the message: a little margin, so the next
                     // edit arrives before it reaches zero (cron restart, polling)
@@ -151,18 +167,21 @@ class DiscordLiveCommand extends Command
                     $failed = true;
                 }
             }
-            // damage / accuracy of the ladder games, which the logs don't have
-            $polled = [];
-            foreach ($services as $service) {
-                $polled += $service->lastPoll;
-            }
-            try {
-                (new LiveStatsRecorder())->record($polled);
-            } catch (Throwable $e) {
-                $io->err('[' . date('H:i:s') . '] live stats: ' . $e->getMessage());
+            // damage / accuracy of the ladder games, which the logs don't have (only from a fresh poll:
+            // LiveStatsRecorder bridges a wait of up to RUN_GAP seconds)
+            if (!$paused) {
+                $polled = [];
+                foreach ($services as $service) {
+                    $polled += $service->lastPoll;
+                }
+                try {
+                    (new LiveStatsRecorder())->record($polled);
+                } catch (Throwable $e) {
+                    $io->err('[' . date('H:i:s') . '] live stats: ' . $e->getMessage());
+                }
             }
 
-            $forceNew = false;
+            $forceNew = $forceNew && $paused;
             if ($every > 0) {
                 if ($deadline !== null && time() + $every >= $deadline) {
                     // the competitive polls go on until the run ends

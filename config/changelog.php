@@ -11,7 +11,7 @@ return [
             'title' => 'Game pages: the awards of the game',
             'link' => '/games',
             'items' => [
-                '**Every game page now names its best players:** the MVP (most points), best ratio, most kills, longest streak and most flags, each with the number that earned it.',
+                '**Every game page now names its best players:** the MVP (most points), best ratio, most kills, longest streak, most flags and most headshots, each with the number that earned it.',
                 'Best ratio goes to a player with 5 kills or more. Longest streak shows for games since October 2026, when streaks started to be recorded.',
             ],
         ],

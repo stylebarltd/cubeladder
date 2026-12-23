@@ -98,7 +98,7 @@ $banner = $matches ? $this->Layout->mapImage((string)$matches[0]['game']['map'])
                             <div class="flex flex-wrap items-baseline justify-between gap-x-3 gap-y-1 drop-shadow">
                                 <h3 class="text-xl font-extrabold tracking-wide"><a href="<?= $url ?>" class="hover:text-blue-300"><?= h($this->Layout->cleanMapName((string)$g['map'])) ?> <i class="fa-solid fa-chevron-right text-xs" aria-hidden="true"></i></a></h3>
                                 <span class="text-xs text-zinc-200">
-                                    <?= h(strtoupper((string)$g['mode'])) ?> &middot; <?= h((string)$g['team_size']) ?> &middot; <?= h(date('D, d M Y H:i', strtotime((string)$g['started_at']))) ?> UTC
+                                    <?= h(strtoupper((string)$g['mode'])) ?> &middot; <?= h((string)$g['team_size']) ?> &middot; <?= h(date('D, d M Y H:i', strtotime((string)$g['started_at']))) ?> &ndash; <?= h(date('H:i', strtotime((string)$g['ended_at']))) ?> UTC
                                     <?php if (!$g['counted']): ?><span class="ml-1 whitespace-nowrap rounded bg-amber-500/25 px-1.5 py-0.5 font-semibold text-amber-200" title="<?= h((string)$g['reason']) ?>">not counted</span><?php endif; ?>
                                     <?php if (!empty($g['note'])): ?><span class="ml-1 whitespace-nowrap rounded bg-white/15 px-1.5 py-0.5 text-zinc-200" title="<?= h((string)$g['note']) ?>">no final scoreboard</span><?php endif; ?>
                                 </span>

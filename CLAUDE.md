@@ -87,7 +87,8 @@ merge players, mark a game inaccurate. Read the source before running one.
 - **Inter Games clans** (`src/Service/CompetitiveClans.php`, `/competitive/clans`): nothing is stored. The clans are the
   tags in `Ladder.competitive.clans`; a player (by `player_key`, profile or not) is a member from the first game
   they wear the tag until they wear another clan's tag. A protected tag (ZZ) needs the admin's "member" tick. A clan
-  match = every player of each team is a member of one clan, two different clans; only counted games go into the record.
+  match = every player of each team is a member of one clan, two different clans; only counted games go into the record,
+  and games under 14 minutes are not clan matches at all.
   The page shows clan cards (record, and against each opponent) and the matches with names as played; no rosters, and only clans that played a clan match (Pola, 2026-12-24).
 - **Inter Games without a final scoreboard** (`CompetitiveTracker::finish`, from 2026-12-24, old games are not judged again):
   the next map came while the game was in its last minute. It counts when the teams are 2 flags or more apart and carries

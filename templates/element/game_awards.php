@@ -2,8 +2,9 @@
 /**
  * The awards of a game on its page, always shown: the MVP (most points) and
  * the best of the game's own numbers - best ratio, most kills, longest
- * streak, most flags (flag modes). A tile is left out when nobody has the
- * number (no flag scored; streaks are only stored for games since Oct 2026).
+ * streak, most flags (flag modes), most headshots. A tile is left out when
+ * nobody has the number (no flag scored, no headshot; streaks are only stored
+ * for games since Oct 2026).
  * A tie goes to the player with more points.
  *
  * @var \App\View\AppView $this
@@ -37,6 +38,7 @@ $awards = array_filter([
     ['Most kills', 'fa-solid fa-crosshairs', 'text-red-400', 'border-white/15', $best(fn($r) => $r['kills']), fn($v) => (string)$v, 'kills'],
     ['Longest streak', 'fa-solid fa-fire', 'text-orange-400', 'border-white/15', $best(fn($r) => $r['streak'] ?? 0), fn($v) => (string)$v, 'kills in a row'],
     ['Most flags', 'fa-solid fa-flag', 'text-sky-300', 'border-white/15', !empty($board['flagMode']) ? $best(fn($r) => $r['flags']) : null, fn($v) => (string)$v, 'flags'],
+    ['Most headshots', 'fa-solid fa-skull', 'text-fuchsia-300', 'border-white/15', $best(fn($r) => $r['headshots'] ?? 0), fn($v) => (string)$v, 'headshots'],
 ], fn($a) => $a[4] !== null);
 $who = function (array $row): string {
     $p = $row['player'];
@@ -49,7 +51,9 @@ $who = function (array $row): string {
         . ' <span class="shrink-0">' . $this->Layout->flag($p->country) . '</span>';
 };
 ?>
-<section aria-label="Awards of this game" class="grid grid-cols-2 gap-2 sm:grid-cols-3 lg:grid-cols-5">
+<?php // one row on a desktop whatever the number of tiles; literal class names so Tailwind keeps them
+$cols = [1 => 'lg:grid-cols-1', 2 => 'lg:grid-cols-2', 3 => 'lg:grid-cols-3', 4 => 'lg:grid-cols-4', 5 => 'lg:grid-cols-5', 6 => 'lg:grid-cols-6'][count($awards)]; ?>
+<section aria-label="Awards of this game" class="grid grid-cols-2 gap-2 sm:grid-cols-3 <?= $cols ?>">
     <?php foreach ($awards as [$title, $icon, $color, $border, [$row, $value], $fmt, $unit]): ?>
         <div class="flex min-w-0 flex-col gap-1 rounded-xl border <?= $border ?> bg-black/60 px-3 py-2.5 backdrop-blur-[2px]">
             <span class="truncate text-[10px] font-bold uppercase tracking-widest text-zinc-300"><i class="<?= $icon ?> mr-1.5 <?= $color ?>" aria-hidden="true"></i><?= h($title) ?></span>

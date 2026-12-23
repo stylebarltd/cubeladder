@@ -21,11 +21,14 @@ use Cake\Datasource\ConnectionManager;
  *   profile an admin ticked as a member (players.clan_tag).
  * - Clan match: a game of two teams of 2 or more where every player of a team
  *   (CompetitiveTracker::MIN_SHARE of the game or more) is a member of the
- *   same clan, and the two clans differ.
+ *   same clan, and the two clans differ, and the game ran MIN_MINUTES or longer.
  * - Record: wins, losses and draws of the counted clan matches only.
  */
 class CompetitiveClans
 {
+    /** A clan match ran at least this long (first to last look); shorter games are left out */
+    public const MIN_MINUTES = 14;
+
     private Connection $conn;
 
     public function __construct(?Connection $conn = null)
@@ -136,6 +139,10 @@ class CompetitiveClans
                 'SELECT * FROM comp_games WHERE id IN (' . implode(',', array_fill(0, count($ids), '?')) . ')
                  ORDER BY started_at DESC', $ids)->fetchAll('assoc');
             foreach ($gameRows as $g) {
+                // a restart or a game given up is no clan match: not listed at all (none of them counted)
+                if (strtotime((string)$g['ended_at']) - strtotime((string)$g['started_at']) < self::MIN_MINUTES * 60) {
+                    continue;
+                }
                 $side = $found[$g['id']];
                 $sc = json_decode((string)$g['team_scores'], true) ?: [];
                 $what = in_array($g['mode'], ['ctf', 'htf', 'tktf'], true) ? 'flags' : 'frags';
