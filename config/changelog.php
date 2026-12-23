@@ -11,7 +11,7 @@ return [
             'title' => 'Clan matches: full-length games count for the clans',
             'link' => '/competitive/clans',
             'items' => [
-                '**A clan match that ran its full time but ended without a final scoreboard now counts for the clan record** when the teams are 2 flags or more apart. So does a full-length match that a player left. This goes for the older matches too; they are marked "clan record only".',
+                '**A clan match that ran its full time but ended without a final scoreboard now counts for the clan record,** with the result of the last look. So does a full-length match that a player left. This goes for the older matches too; they are marked "clan record only".',
                 'The players\' ratings are not changed by this. Games under 14 minutes are not shown as clan matches, and each match shows its time from start to end.',
             ],
         ],

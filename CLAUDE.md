@@ -88,7 +88,7 @@ merge players, mark a game inaccurate. Read the source before running one.
   tags in `Ladder.competitive.clans`; a player (by `player_key`, profile or not) is a member from the first game
   they wear the tag until they wear another clan's tag. A protected tag (ZZ) needs the admin's "member" tick. A clan
   match = every player of each team is a member of one clan, two different clans; the record takes counted games, plus uncounted
-  ones that ended without a final scoreboard 2 flags or more apart, or that a player left (all dates; player ratings are not touched),
+  ones that ended without a final scoreboard (any lead) or that a player left (all dates; player ratings are not touched),
   and games under 14 minutes are not clan matches at all.
   The page shows clan cards (record, and against each opponent) and the matches with names as played; no rosters, and only clans that played a clan match (Pola, 2026-12-24).
 - **Inter Games without a final scoreboard** (`CompetitiveTracker::finish`, from 2026-12-24, old games are not judged again):

@@ -22,10 +22,9 @@ use Cake\Datasource\ConnectionManager;
  * - Clan match: a game of two teams of 2 or more where every player of a team
  *   (CompetitiveTracker::MIN_SHARE of the game or more) is a member of the
  *   same clan, and the two clans differ, and the game ran MIN_MINUTES or longer.
- * - Record: wins, losses and draws of the counted clan matches, and of those
- *   that ended without a final scoreboard 2 flags or more apart (not counted
- *   for the players' ratings when played before 24 Dec 2026).
- *   Also a full-length match that a player left.
+ * - Record: wins, losses and draws of the counted clan matches, and of the
+ *   full-length ones the players' ratings do not count because no final
+ *   scoreboard was seen or a player left.
  */
 class CompetitiveClans
 {
@@ -151,17 +150,12 @@ class CompetitiveClans
                 $what = in_array($g['mode'], ['ctf', 'htf', 'tktf'], true) ? 'flags' : 'frags';
                 $winner = $g['winner'] ? ($side[$g['winner']] ?? null) : null;
                 $score = ['CLA' => (int)($sc['CLA'][$what] ?? 0), 'RVSF' => (int)($sc['RVSF'][$what] ?? 0)];
-                // The clan record judges every clan match by the rule of 24 Dec 2026, the older games too
-                // (the players' ratings do not: CompetitiveTracker::UNSEEN_REASON): the next map came
-                // without a final scoreboard, the game ran its length, the teams are 2 flags or more apart
-                $clanCounted = !$g['counted'] && $what === 'flags' && $winner !== null
-                    && str_starts_with((string)$g['reason'], 'ended early')
-                    && abs($score['CLA'] - $score['RVSF']) >= CompetitiveTracker::UNSEEN_LEAD;
-                // ... and a full-length match (MIN_MINUTES, above) that a player left counts as it ended,
-                // whichever team ended short (Pola, 2026-12-24)
-                if (!$g['counted'] && $winner !== null && str_starts_with((string)$g['reason'], 'a player left')) {
-                    $clanCounted = true;
-                }
+                // The clan record takes every full-length clan match (MIN_MINUTES, above) as it ended, also when
+                // the players' ratings do not count it: no final scoreboard seen (whatever the lead: HrC - O*
+                // 7:6 of 30 Nov 2026 counts) or a player left (Pola, 2026-12-24)
+                $clanCounted = !$g['counted'] && $winner !== null
+                    && (str_starts_with((string)$g['reason'], 'ended early') || str_starts_with((string)$g['reason'], 'a player left')
+                        || $g['reason'] === CompetitiveTracker::UNSEEN_REASON);
                 foreach (['CLA' => 'RVSF', 'RVSF' => 'CLA'] as $team => $other) {
                     $clan = $side[$team];
                     $clans[$clan]['matches']++;
