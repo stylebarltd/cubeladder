@@ -5,7 +5,7 @@
  * scoreboard style as the All Time Ranking (ranking_board).
  *
  * @var \App\View\AppView $this
- * @var array $ratings comp_ratings rows (+ profile_name, country, picture, kd, acc, gained, lost, expected, score, opp, left_games, joined): ranked
+ * @var array $ratings comp_ratings rows (+ profile_name, country, picture, kd, acc, flags_per_game, gained, lost, expected, score, opp, left_games, joined): ranked
  * @var array $provisional active players with fewer than $minGames games
  * @var int $inactive ranked players without a game in $activeDays days
  * @var int $activeDays
@@ -19,6 +19,7 @@
  * @var float $minShare part of a game a player needs to be rated
  * @var array $profiles ratings / achievements / styles by player id (CompetitiveController::profileBadges)
  * @var string|null $viewer the logged-in player's id
+ * @var array<string, array> $clans the clans by tag (CompetitiveClans): tag, wins, losses, draws, versus
  */
 use App\Service\QrHunt;
 
@@ -135,6 +136,7 @@ $leaders = array_filter([
     ['Beats the odds', $leader($delta), fn($v) => $signed($v), 'vs expected', 'text-green-400'],
     ['Deadliest', $leader(fn($r) => $r['kd']), fn($v) => number_format($v, 2), 'K/D', ''],
     ['Sharpest aim', $leader(fn($r) => $r['acc']), fn($v) => round($v) . '%', 'accuracy', ''],
+    ['Flag runner', $leader(fn($r) => ($r['flags_per_game'] ?? 0) > 0 ? $r['flags_per_game'] : null), fn($v) => number_format($v, 1), 'flags per game', ''],
     ['Iron man', $leader(fn($r) => (int)$r['games']), fn($v) => (string)$v, 'games played', ''],
     ['Best individual', $leader(fn($r) => $r['ind_rating'] !== null ? (float)$r['ind_rating'] : null), fn($v) => number_format($v, 1), 'individual rating', 'text-green-400'],
 ], fn($l) => $l[1] !== null);
@@ -166,7 +168,7 @@ $metals = [['1st place', 'text-yellow-300', 'border-t-yellow-300', 'ring-yellow-
                 <div aria-hidden="true" class="h-1 w-24 rounded-full bg-gradient-to-r from-amber-300 to-orange-500"></div>
                 <?php /* share the ladder: the link carries the card's version, so messengers that cached an older
                          preview of /competitive (or the site card from before the ladder had one) load this one */ ?>
-                <div class="mt-1">
+                <div class="mt-1 flex flex-wrap items-center gap-2">
                     <?= $this->element('comp_share', [
                         'url' => $ogSite . '/competitive?v=' . $ogVersion,
                         'card' => '/previews/competitive?v=' . $ogVersion,
@@ -174,6 +176,9 @@ $metals = [['1st place', 'text-yellow-300', 'border-t-yellow-300', 'ring-yellow-
                         'file' => 'cubeladder-inter-games.jpg',
                         'label' => 'Share the ladder',
                     ]) ?>
+                    <?php if (!empty($clans)): ?>
+                        <a href="<?= $this->Url->build(['action' => 'clans']) ?>" class="rounded-lg border border-amber-300/50 bg-black/40 px-4 py-2 text-sm font-semibold text-amber-300 transition hover:bg-amber-500/20"><i class="fa-solid fa-shield-halved mr-1" aria-hidden="true"></i> Clans</a>
+                    <?php endif; ?>
                 </div>
             </div>
             <?php if (!$public): ?>
@@ -184,17 +189,37 @@ $metals = [['1st place', 'text-yellow-300', 'border-t-yellow-300', 'ring-yellow-
 
     <!-- Stat leaders (ranked players) -->
     <?php if ($leaders): ?>
-        <section aria-label="Stat leaders" class="grid gap-3 [grid-template-columns:repeat(auto-fit,minmax(min(190px,100%),1fr))]">
+        <?php /* six tiles: 2 x 3 on a phone, 3 x 2 on a tablet, one row on a desktop */ ?>
+        <section aria-label="Stat leaders" class="grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-6">
             <?php foreach ($leaders as [$title, [$r, $v], $fmt, $unit, $color]): ?>
-                <div class="flex flex-col gap-2 rounded-xl border border-white/10 px-4 py-3"<?= $nameCell($r) ?>>
+                <div class="flex min-w-0 flex-col gap-2 rounded-xl border border-white/10 px-3 py-3 sm:px-4"<?= $nameCell($r) ?>>
                     <span class="truncate text-[11px] uppercase tracking-widest text-zinc-400"><?= h($title) ?></span>
-                    <div class="flex items-baseline gap-2">
+                    <div class="flex flex-wrap items-baseline gap-x-2 gap-y-1">
                         <span class="text-2xl font-extrabold leading-none <?= $color ?>"><?= $fmt($v) ?></span>
                         <span class="text-[11px] text-zinc-400"><?= h($unit) ?></span>
                     </div>
                     <div class="flex min-w-0 items-center gap-1.5 border-t border-white/10 pt-2"><?= $nameLink($r) ?></div>
                 </div>
             <?php endforeach; ?>
+        </section>
+    <?php endif; ?>
+
+    <!-- Clans: the record of each clan that played a counted clan match; the strip leads to /competitive/clans -->
+    <?php $clanStrip = array_filter($clans ?? [], fn($c) => $c['wins'] + $c['losses'] + $c['draws'] > 0);
+    if ($clanStrip): ?>
+        <section class="flex flex-col gap-3">
+            <div class="flex flex-wrap items-baseline justify-between gap-x-4">
+                <h2 class="text-2xl font-extrabold tracking-wide">Clans</h2>
+                <a href="<?= $this->Url->build(['action' => 'clans']) ?>" class="text-sm text-blue-300 hover:underline">All clan matches <i class="fa-solid fa-chevron-right text-[10px]" aria-hidden="true"></i></a>
+            </div>
+            <div class="grid gap-2.5 [grid-template-columns:repeat(auto-fit,minmax(min(150px,100%),1fr))]">
+                <?php foreach ($clanStrip as $c): ?>
+                    <a href="<?= $this->Url->build(['action' => 'clans', '#' => \App\Service\CompetitiveClans::anchor($c['tag'])]) ?>" class="flex flex-col gap-1 rounded-lg border border-white/10 bg-black/50 px-3.5 py-3 hover:border-amber-300/50">
+                        <span class="text-2xl font-extrabold leading-none"><?= h($c['tag']) ?></span>
+                        <span class="text-xs text-zinc-400"><span class="font-bold text-green-400"><?= $c['wins'] ?></span> won &middot; <span class="font-bold text-red-400"><?= $c['losses'] ?></span> lost</span>
+                    </a>
+                <?php endforeach; ?>
+            </div>
         </section>
     <?php endif; ?>
 

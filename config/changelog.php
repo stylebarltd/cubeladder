@@ -7,6 +7,18 @@
 return [
     'Changelog' => [
         [
+            'date' => '2026-12-24',
+            'title' => 'Inter Games: clans',
+            'link' => '/competitive/clans',
+            'items' => [
+                '**The clans have their own page:** every clan with its wins and losses in clan matches, and how it did against each clan it met.',
+                '**Clan matches are found on their own:** an Inter Game where every player of a team plays for the same clan, clan against clan. All of them are listed with their line-ups, back to October.',
+                '**You play for a clan from the first game you wear its tag,** with or without the tag after that, until you wear another clan\'s tag. Only clan matches that counted for the Elo go into the record.',
+                '**Find them from Inter Games:** the Clans button at the top, the clan strip under the stat tiles, and a "Clan match" badge on each of those games.',
+                '**A sixth stat tile, Flag runner:** the ranked player with the most flags per counted game. On a phone the tiles now sit two per row.',
+            ],
+        ],
+        [
             'date' => '2026-12-22',
             'title' => 'Christmas on cubeLadder',
             'link' => '/players',

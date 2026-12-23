@@ -3,6 +3,7 @@ declare(strict_types=1);
 
 namespace App\Controller;
 
+use App\Service\CompetitiveClans;
 use App\Service\CompetitiveRatings;
 use App\Service\CompetitiveTracker;
 use Cake\Core\Configure;
@@ -52,6 +53,7 @@ class CompetitiveController extends AppController
         $totals = [];
         foreach ($conn->execute(
             'SELECT s.player_key, SUM(s.frags) frags, SUM(s.deaths) deaths, SUM(s.damage) damage, SUM(s.shot_damage) shot,
+                    SUM(s.flags) flags, COUNT(*) counted_games,
                     SUM(GREATEST(s.rating_after - s.rating_before, 0)) gained,
                     SUM(GREATEST(s.rating_before - s.rating_after, 0)) lost,
                     SUM(s.expected) expected, AVG(s.opp_rating) opp
@@ -75,6 +77,8 @@ class CompetitiveController extends AppController
             $t = $totals[$r['player_key']] ?? null;
             $r['kd'] = $t ? (int)$t['frags'] / max(1, (int)$t['deaths']) : null;
             $r['acc'] = $t && (int)$t['shot'] > 0 ? (int)$t['damage'] / (int)$t['shot'] * 100 : null;
+            // flags scored per counted game
+            $r['flags_per_game'] = $t && (int)$t['counted_games'] > 0 ? (int)$t['flags'] / (int)$t['counted_games'] : null;
             $r['gained'] = $t ? (float)$t['gained'] : 0.0;
             $r['lost'] = $t ? (float)$t['lost'] : 0.0;
             $r['expected'] = $t && $t['expected'] !== null ? (float)$t['expected'] : null;
@@ -111,6 +115,8 @@ class CompetitiveController extends AppController
         $this->set('servers', CompetitiveTracker::servers());
         $this->set('minGames', self::MIN_GAMES);
         $this->set('public', self::isPublic());
+        // the clans' records, a strip that leads to /competitive/clans
+        $this->set('clans', (new CompetitiveClans())->build()['clans']);
     }
 
     /** One competitive game: teams, numbers and Elo changes */
@@ -122,7 +128,23 @@ class CompetitiveController extends AppController
             throw new NotFoundException();
         }
         $players = $this->gamePlayers([$id])[$id] ?? [];
-        $this->set(compact('game', 'players'));
+        // a clan match (CompetitiveClans): the two clans, for the badge that leads to /competitive/clans
+        $clanMatch = null;
+        foreach ((new CompetitiveClans())->build()['matches'] as $m) {
+            if ($m['game']['id'] === $id) {
+                $clanMatch = $m['clans'];
+                break;
+            }
+        }
+        $this->set(compact('game', 'players', 'clanMatch'));
+    }
+
+    /** The clans: record in clan matches, against each other, and the clan matches (CompetitiveClans) */
+    public function clans()
+    {
+        $data = (new CompetitiveClans())->build();
+        $this->set('clans', $data['clans']);
+        $this->set('matches', $data['matches']);
     }
 
     /** comp_player_stats of these games with the profiles (Anonymous for opted-out players), by game id */

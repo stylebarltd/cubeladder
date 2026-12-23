@@ -5,6 +5,7 @@
  * @var \App\View\AppView $this
  * @var array $game comp_games row
  * @var array $players comp_player_stats rows (+ profile_name, country)
+ * @var array|null $clanMatch the clans of a clan match [CLA => tag, RVSF => tag] (CompetitiveClans), or null
  */
 $flagMode = in_array($game['mode'], ['ctf', 'htf', 'tktf'], true);
 $scores = json_decode($game['team_scores'], true) ?: [];
@@ -42,6 +43,10 @@ $teamStyle = ['CLA' => ['band' => 'bg-red-600/45', 'text' => 'text-red-400'], 'R
         <h1 class="mt-1 text-3xl font-extrabold"><?= h($map) ?></h1>
         <p class="mt-1 flex flex-wrap gap-x-3 text-sm text-zinc-400">
             <span class="rounded bg-amber-500/20 px-2 py-0.5 text-xs font-bold uppercase text-amber-200">Inter Games</span>
+            <?php if (!empty($clanMatch)): ?>
+                <a href="<?= $this->Url->build(['action' => 'clans']) ?>" class="rounded bg-amber-400 px-2 py-0.5 text-xs font-bold uppercase text-black hover:bg-amber-300" title="All clan matches">
+                    <i class="fa-solid fa-shield-halved mr-1" aria-hidden="true"></i>Clan match: <?= h($clanMatch['CLA']) ?> vs <?= h($clanMatch['RVSF']) ?></a>
+            <?php endif; ?>
             <span><?= h(strtoupper((string)$game['mode'])) ?> &middot; <?= h($game['team_size']) ?></span>
             <span><?= $afps ? 'from ActionFPS' : h($this->Layout->serverName($game['server_name'])) ?></span>
             <span><?= h(date('D, d M Y H:i', strtotime((string)$game['started_at']))) ?> UTC</span>

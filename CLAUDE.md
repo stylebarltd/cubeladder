@@ -84,6 +84,19 @@ merge players, mark a game inaccurate. Read the source before running one.
   `players.game_name` keeps the name as played while the two differ, and every lookup by in-game name must check both.
   Live names lose the tag in `AcExtInfoService` unless a member profile has exactly that name; the Inter Games tracker
   gets the names as played. `bin/cake clan_tags` lists members and re-applies the rule.
+- **Inter Games clans** (`src/Service/CompetitiveClans.php`, `/competitive/clans`): nothing is stored. The clans are the
+  tags in `Ladder.competitive.clans`; a player (by `player_key`, profile or not) is a member from the first game
+  they wear the tag until they wear another clan's tag. A protected tag (ZZ) needs the admin's "member" tick. A clan
+  match = every player of each team is a member of one clan, two different clans; only counted games go into the record.
+  The page shows clan cards (record, and against each opponent) and the matches with names as played; no rosters, and only clans that played a clan match (Pola, 2026-12-24).
+- **The production webhost blocks outgoing connections** unless the port is on its firewall allowlist (at most
+  30 entries, kept by Pola). A new game server needs one UDP line: its info port = game port + 1
+  (`AcExtInfoService`); the game port itself is never contacted. Logs over FTP (`fetch_ftp_logs.sh`) need TCP
+  lines for the FTP control port AND every passive data port the server hands out (tested 2026-12-23: without
+  the data ports the listing fails, and curl still names the control port in the error). A missing line shows
+  as `FTP listing failed ... Failed to connect` in `logs/logfile_server_processor.log` on every import, or as a
+  server that is always offline on `/live`. The
+  firewall applies to ssh sessions too, so a test over ssh is a valid test. The current list is in memory.
 - **PHPUnit doesn't run** (checked 2026-10-19): the test bootstrap migrates the SQLite
   test DB and fails in `CreateWebVisits` ("no such table: main.players"). Verify
   changes in the browser until that's fixed.

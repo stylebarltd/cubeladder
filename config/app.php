@@ -547,6 +547,9 @@ return [
             'results_webhook' => null,
             // the clan match servers whose games count (CompetitiveTracker)
             'servers' => ['shooty-1111', 'shooty-us-1111', 'pioac-5000', 'pioac-6000', 'mys-1111', 'mys-2222', 'mys-3333'],
+            // the clans of /competitive/clans, by the tag in the players' names (CompetitiveClans):
+            // who plays for a clan and the clan matches are worked out from the games
+            'clans' => ['ZZ', 'HrC', 'SoF', 'O*', 'FTB', 'Wy6', 'oNe'],
         ],
 
         // /privacy: the privacy contact (an OVH mail redirect)
