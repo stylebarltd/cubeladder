@@ -25,6 +25,7 @@ use Cake\Datasource\ConnectionManager;
  * - Record: wins, losses and draws of the counted clan matches, and of those
  *   that ended without a final scoreboard 2 flags or more apart (not counted
  *   for the players' ratings when played before 24 Dec 2026).
+ *   Also a full-length match that a player left.
  */
 class CompetitiveClans
 {
@@ -156,6 +157,11 @@ class CompetitiveClans
                 $clanCounted = !$g['counted'] && $what === 'flags' && $winner !== null
                     && str_starts_with((string)$g['reason'], 'ended early')
                     && abs($score['CLA'] - $score['RVSF']) >= CompetitiveTracker::UNSEEN_LEAD;
+                // ... and a full-length match (MIN_MINUTES, above) that a player left counts as it ended,
+                // whichever team ended short (Pola, 2026-12-24)
+                if (!$g['counted'] && $winner !== null && str_starts_with((string)$g['reason'], 'a player left')) {
+                    $clanCounted = true;
+                }
                 foreach (['CLA' => 'RVSF', 'RVSF' => 'CLA'] as $team => $other) {
                     $clan = $side[$team];
                     $clans[$clan]['matches']++;
