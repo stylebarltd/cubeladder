@@ -22,7 +22,9 @@ use Cake\Datasource\ConnectionManager;
  * - Clan match: a game of two teams of 2 or more where every player of a team
  *   (CompetitiveTracker::MIN_SHARE of the game or more) is a member of the
  *   same clan, and the two clans differ, and the game ran MIN_MINUTES or longer.
- * - Record: wins, losses and draws of the counted clan matches only.
+ * - Record: wins, losses and draws of the counted clan matches, and of those
+ *   that ended without a final scoreboard 2 flags or more apart (not counted
+ *   for the players' ratings when played before 24 Dec 2026).
  */
 class CompetitiveClans
 {
@@ -147,10 +149,17 @@ class CompetitiveClans
                 $sc = json_decode((string)$g['team_scores'], true) ?: [];
                 $what = in_array($g['mode'], ['ctf', 'htf', 'tktf'], true) ? 'flags' : 'frags';
                 $winner = $g['winner'] ? ($side[$g['winner']] ?? null) : null;
+                $score = ['CLA' => (int)($sc['CLA'][$what] ?? 0), 'RVSF' => (int)($sc['RVSF'][$what] ?? 0)];
+                // The clan record judges every clan match by the rule of 24 Dec 2026, the older games too
+                // (the players' ratings do not: CompetitiveTracker::UNSEEN_REASON): the next map came
+                // without a final scoreboard, the game ran its length, the teams are 2 flags or more apart
+                $clanCounted = !$g['counted'] && $what === 'flags' && $winner !== null
+                    && str_starts_with((string)$g['reason'], 'ended early')
+                    && abs($score['CLA'] - $score['RVSF']) >= CompetitiveTracker::UNSEEN_LEAD;
                 foreach (['CLA' => 'RVSF', 'RVSF' => 'CLA'] as $team => $other) {
                     $clan = $side[$team];
                     $clans[$clan]['matches']++;
-                    if ($g['counted']) {
+                    if ($g['counted'] || $clanCounted) {
                         $result = $winner === null ? 'draws' : ($winner === $clan ? 'wins' : 'losses');
                         $clans[$clan][$result]++;
                         $clans[$clan]['versus'][$side[$other]] ??= ['wins' => 0, 'losses' => 0, 'draws' => 0];
@@ -161,7 +170,9 @@ class CompetitiveClans
                     'game' => $g,
                     'clans' => $side,
                     'winner' => $winner,
-                    'score' => ['CLA' => (int)($sc['CLA'][$what] ?? 0), 'RVSF' => (int)($sc['RVSF'][$what] ?? 0)],
+                    'score' => $score,
+                    // in the clan record although the game does not count for the players' ratings
+                    'clan_counted' => $clanCounted,
                     'what' => $what,
                     'teams' => array_map(function (array $team): array {
                         $lines = array_column($team, 1);
