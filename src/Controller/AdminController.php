@@ -441,6 +441,18 @@ class AdminController extends AppController
     public function competitive()
     {
         $identity = new \App\Service\CompetitiveIdentity();
+        $disputes = new \App\Service\CompetitiveDisputes();
+        if ($this->request->is('post') && ($this->request->getData('dispute_keep') !== null || $this->request->getData('dispute_uncount') !== null)) {
+            // a reported result (no final scoreboard seen): it stays, or the game no longer counts. Final either way
+            $uncount = $this->request->getData('dispute_uncount') !== null;
+            $gameId = (string)$this->request->getData($uncount ? 'dispute_uncount' : 'dispute_keep');
+            if ($gameId !== '') {
+                $disputes->decide($gameId, $uncount);
+                $this->Flash->success($uncount ? 'The game no longer counts. Elo recalculated.' : 'The result stays as it is.');
+            }
+
+            return $this->redirect(['action' => 'competitive', '?' => $this->request->getQuery()]);
+        }
         if ($this->request->is('post') && ($this->request->getData('hide') !== null || $this->request->getData('unhide') !== null)) {
             // off the ranking / back on it: games and Elo stay as they are
             $hide = $this->request->getData('hide') !== null;
@@ -498,6 +510,7 @@ class AdminController extends AppController
         }
 
         $this->set('players', $identity->overview());
+        $this->set('disputes', $disputes->pending());
         $this->set('tab', 'competitive');
     }
 

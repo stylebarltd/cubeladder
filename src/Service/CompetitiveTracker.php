@@ -21,7 +21,12 @@ use Cake\Utility\Text;
  * finished with their full line-up: as many players as the game started
  * with, each there for FULL_SHARE of it and at the end - on the final
  * scoreboard, or still playing in the game's last minute (who quits when the
- * game is over, before or while the scoreboard shows, finished it). A player who leaves
+ * game is over, before or while the scoreboard shows, finished it). When the
+ * next map comes without the final scoreboard being seen, a game seen into its
+ * last minute still ends there: it counts when the teams are UNSEEN_LEAD flags
+ * or more apart and carries UNSEEN_NOTE (new games from 2026-12-24, older ones
+ * are not judged again); its players can report the result and an admin
+ * decides (CompetitiveDisputes). A player who leaves
  * (a sub does not repair that) makes the game count for nobody; a short
  * disconnect with a rejoin is not leaving, also under another name: names of
  * one player (CompetitiveIdentity) in one team that followed each other are
@@ -62,6 +67,11 @@ class CompetitiveTracker
     public const FULL_SHARE = 0.85;
     /** Start of the reason of a game that does not count because of the line-up rule */
     public const LEFT_REASON = 'a player left';
+    /** comp_games.note of a game whose final scoreboard was not seen (its last look was in the final minute) */
+    public const UNSEEN_NOTE = 'final scoreboard not seen: the result is the last look, in the final minute';
+    /** such a game counts from this many flags between the teams: a flag of the last seconds cannot turn it */
+    public const UNSEEN_LEAD = 2;
+    public const UNSEEN_REASON = 'final scoreboard not seen and under 2 flags apart';
     /** Not there at the end after at least this share of the game: the player left it (shown on the ladder) */
     public const LEFT_SHARE = 0.1;
     /** Competitive games on MyS are always CTF: other modes are only casual (not saved, not announced) */
@@ -70,6 +80,19 @@ class CompetitiveTracker
     public static function servers(): array
     {
         return (array)(Configure::read('Ladder.competitive.servers') ?? ['mys-1111', 'mys-2222', 'mys-3333']);
+    }
+
+    /** After a poll: is a counted-size game in its last minute, its final scoreboard not seen yet? */
+    private bool $closing = false;
+
+    /**
+     * True while a game is about to end: the caller polls faster then and
+     * does not stop (DiscordLiveCommand), so the 10-second final scoreboard
+     * is not missed.
+     */
+    public function closing(): bool
+    {
+        return $this->closing;
     }
 
     /** Polls the competitive servers and moves their games on */
@@ -108,6 +131,7 @@ class CompetitiveTracker
             $running[$r['server_name']] = json_decode($r['state'], true) ?: null;
         }
 
+        $this->closing = false;
         foreach (self::servers() as $key) {
             $s = $servers[$key] ?? null;
             $game = $running[$key] ?? null;
@@ -134,6 +158,9 @@ class CompetitiveTracker
                 $this->announce($key, $game, $s);
             }
 
+            if ($game && $game['final'] === null && $game['last_min'] <= 1 && $game['first_min'] > 1 && $game['start']['CLA'] >= 2) {
+                $this->closing = true;
+            }
             if ($game) {
                 $conn->execute('REPLACE INTO comp_running (server_name, state, updated_at) VALUES (?, ?, ?)',
                     [$key, json_encode($game, JSON_UNESCAPED_UNICODE), gmdate('Y-m-d H:i:s', $now)]);
@@ -311,10 +338,13 @@ class CompetitiveTracker
             return;
         }
         $minutes = (int)(Configure::read('Ladder.competitive.minutes') ?? 15);
+        // the next map came while the game was in its last minute and the final scoreboard was never seen
+        // (it shows for 10 seconds; a poll can miss it): the last look is taken as the end, see UNSEEN_NOTE
+        $unseenEnd = $game['final'] === null && $how === 'next' && $game['first_min'] === $minutes && isset($game['mins'][1]);
         $reason = match (true) {
             $game['first_min'] < $minutes => sprintf('seen from minute %d', max(1, $minutes - $game['first_min'] + 1)),
             $game['first_min'] > $minutes => sprintf('a %d-minute game', $game['first_min']),
-            $game['final'] === null => $how === 'lost' ? 'server gone before the end' : 'ended early (map changed)',
+            $game['final'] === null && !$unseenEnd => $how === 'lost' ? 'server gone before the end' : 'ended early (map changed)',
             default => null,
         };
 
@@ -322,7 +352,7 @@ class CompetitiveTracker
         $final = $game['final'] ?? [];
         $identity = new CompetitiveIdentity();
         // the last game minute seen: who played in it was there until the end
-        $lastMin = $final !== [] && !empty($game['mins']) ? min(array_keys($game['mins'])) : null;
+        $lastMin = ($final !== [] || $unseenEnd) && !empty($game['mins']) ? min(array_keys($game['mins'])) : null;
         $players = [];
         foreach ($game['players'] as $name => $pl) {
             arsort($pl['teams']);
@@ -347,7 +377,7 @@ class CompetitiveTracker
         // the team score as in the game: the players there at the end
         $scores = ['CLA' => ['flags' => 0, 'frags' => 0], 'RVSF' => ['flags' => 0, 'frags' => 0]];
         foreach ($players as $p) {
-            if ($p['at_end'] || $final === []) {
+            if ($p['at_end'] || ($final === [] && !$unseenEnd)) {
                 $scores[$p['row']['team']]['flags'] += $p['row']['flags'];
                 $scores[$p['row']['team']]['frags'] += $p['row']['frags'];
             }
@@ -356,15 +386,22 @@ class CompetitiveTracker
         $points = fn($t) => [$flagMode ? $scores[$t]['flags'] : 0, $scores[$t]['frags']];
         $cmp = $points('CLA') <=> $points('RVSF');
         $winner = $cmp > 0 ? 'CLA' : ($cmp < 0 ? 'RVSF' : null);
+        // without the final scoreboard a flag of the last seconds may be missing: the game counts only when
+        // that could not change the winner (UNSEEN_LEAD flags or more apart), and says so (comp_games.note)
+        $note = $unseenEnd ? self::UNSEEN_NOTE : null;
+        if ($unseenEnd && $reason === null
+            && (!$flagMode || abs($scores['CLA']['flags'] - $scores['RVSF']['flags']) < self::UNSEEN_LEAD)) {
+            $reason = self::UNSEEN_REASON;
+        }
 
         $conn = ConnectionManager::get('default');
         $id = Text::uuid();
         $conn->execute(
-            'INSERT INTO comp_games (id, server_name, source, map, mode, started_at, ended_at, duration_minutes, team_size, team_scores, winner, counted, reason)
-             VALUES (?, ?, \'live\', ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)',
+            'INSERT INTO comp_games (id, server_name, source, map, mode, started_at, ended_at, duration_minutes, team_size, team_scores, winner, counted, reason, note)
+             VALUES (?, ?, \'live\', ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)',
             [$id, $server, $game['map'], $modeCode ?? (string)$game['mode'], gmdate('Y-m-d H:i:s', $game['started']),
              gmdate('Y-m-d H:i:s', $game['last_poll']), $game['first_min'], $size . 'v' . $size, json_encode($scores),
-             $winner, $reason === null ? 1 : 0, $reason]);
+             $winner, $reason === null ? 1 : 0, $reason, $note]);
         foreach ($players as $p) {
             $who = $p['who'];
             $conn->execute(

@@ -8,6 +8,17 @@ return [
     'Changelog' => [
         [
             'date' => '2026-12-24',
+            'title' => 'Inter Games: fewer lost games',
+            'link' => '/competitive',
+            'items' => [
+                '**A game no longer drops out because its final scoreboard was missed.** When the next map loads before cubeLadder saw the end, a game that was watched into its last minute now counts, if the teams were 2 flags or more apart. Closer than that it stays out, because a flag of the last seconds could have decided it.',
+                '**The game page says so:** "final scoreboard not seen", with the result as it stood in the final minute.',
+                '**Wrong result? Report it.** If you played in such a game and are logged in, a button on its page reports the result. An admin decides whether the game keeps counting.',
+                'This applies to new games. Older games stay as they were judged.',
+            ],
+        ],
+        [
+            'date' => '2026-12-24',
             'title' => 'Inter Games: clans',
             'link' => '/competitive/clans',
             'items' => [

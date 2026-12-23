@@ -89,6 +89,10 @@ merge players, mark a game inaccurate. Read the source before running one.
   they wear the tag until they wear another clan's tag. A protected tag (ZZ) needs the admin's "member" tick. A clan
   match = every player of each team is a member of one clan, two different clans; only counted games go into the record.
   The page shows clan cards (record, and against each opponent) and the matches with names as played; no rosters, and only clans that played a clan match (Pola, 2026-12-24).
+- **Inter Games without a final scoreboard** (`CompetitiveTracker::finish`, from 2026-12-24, old games are not judged again):
+  the next map came while the game was in its last minute. It counts when the teams are 2 flags or more apart and carries
+  `comp_games.note`; closer games stay uncounted. A player of such a counted game can report the result on its page
+  (`CompetitiveDisputes`, `comp_disputes`); the admin decides under Admin -> Competitive (keep, or uncount + Elo recalculated).
 - **The production webhost blocks outgoing connections** unless the port is on its firewall allowlist (at most
   30 entries, kept by Pola). A new game server needs one UDP line: its info port = game port + 1
   (`AcExtInfoService`); the game port itself is never contacted. Logs over FTP (`fetch_ftp_logs.sh`) need TCP

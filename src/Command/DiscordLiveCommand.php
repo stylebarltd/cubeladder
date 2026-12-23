@@ -32,6 +32,10 @@ class DiscordLiveCommand extends Command
 {
     /** Seconds between two polls of the competitive servers */
     public const COMP_EVERY = 5;
+    /** ... while a game is in its last minute (CompetitiveTracker::closing()): its final scoreboard shows for 10 s */
+    public const COMP_EVERY_END = 2;
+    /** With --for: minutes a run goes on past its end while a game is in its last minute (pauses stop the clock) */
+    public const COMP_EXTEND = 3;
 
     public static function defaultName(): string
     {
@@ -100,31 +104,40 @@ class DiscordLiveCommand extends Command
         $deadline = ($every > 0 && $for > 0) ? time() + $for : null;
 
         // the competitive ladder (clan match servers, no logs): a poll every
-        // COMP_EVERY seconds while waiting, so a game's 10-second final
-        // scoreboard is always seen (CompetitiveTracker)
+        // COMP_EVERY seconds while waiting and around the feeds' updates, every
+        // COMP_EVERY_END in a game's last minute, so its 10-second final
+        // scoreboard is seen (CompetitiveTracker)
         $tracker = $every > 0 && $only === null ? new CompetitiveTracker() : null;
-        $waitUntil = function (int $until) use ($tracker, $io): void {
+        $compTick = function () use ($tracker, $io): void {
+            if ($tracker) {
+                try {
+                    $tracker->tick();
+                } catch (Throwable $e) {
+                    $io->err('[' . date('H:i:s') . '] competitive: ' . $e->getMessage());
+                }
+            }
+        };
+        $waitUntil = function (int $until) use ($tracker, $compTick): void {
             while (($left = $until - time()) > 0) {
                 $tick = time();
-                if ($tracker) {
-                    try {
-                        $tracker->tick();
-                    } catch (Throwable $e) {
-                        $io->err('[' . date('H:i:s') . '] competitive: ' . $e->getMessage());
-                    }
-                }
+                $compTick();
                 $left = $until - time();
                 if ($left <= 0) {
                     break;
                 }
-                sleep(max(1, min($left, self::COMP_EVERY - (time() - $tick))));
+                // a game in its last minute: look more often, the final scoreboard is short
+                $interval = $tracker && $tracker->closing() ? self::COMP_EVERY_END : self::COMP_EVERY;
+                sleep(max(1, min($left, $interval - (time() - $tick))));
             }
         };
+        $extended = 0;
 
         do {
             $started = time();
             $failed = false;
             foreach ($services as $name => $service) {
+                // also before and between the feeds: their updates take seconds, and a run starts with them
+                $compTick();
                 try {
                     // countdown in the message: a little margin, so the next
                     // edit arrives before it reaches zero (cron restart, polling)
@@ -154,6 +167,13 @@ class DiscordLiveCommand extends Command
                 if ($deadline !== null && time() + $every >= $deadline) {
                     // the competitive polls go on until the run ends
                     $waitUntil($deadline);
+                    // not in the middle of a game's end: the gap until cron's next start is where final
+                    // scoreboards were missed. Another minute (cron's start in between finds the lock taken)
+                    if ($tracker && $tracker->closing() && $extended < self::COMP_EXTEND) {
+                        $extended++;
+                        $deadline += 60;
+                        continue;
+                    }
                     break;
                 }
                 // fixed rhythm: the run time is part of the interval

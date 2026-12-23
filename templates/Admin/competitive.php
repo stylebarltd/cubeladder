@@ -9,6 +9,7 @@
  *
  * @var \App\View\AppView $this
  * @var array $players player_key => overview row
+ * @var list<array> $disputes reported results waiting for a decision: game, reports (CompetitiveDisputes::pending)
  * @var string $tab
  */
 $linked = count(array_filter($players, fn($p) => $p['profile']));
@@ -16,6 +17,33 @@ $linked = count(array_filter($players, fn($p) => $p['profile']));
 <div class="relative min-h-[calc(100svh-4rem)] bg-zinc-950 text-white">
 <div class="mx-auto flex w-full max-w-6xl flex-col gap-5 px-4 py-6 pb-28 md:px-10 md:py-8 md:pb-28">
     <?= $this->element('admin_nav') ?>
+    <?php /* results without a final scoreboard that a player of the game reported (CompetitiveDisputes): the admin's word is final */ ?>
+    <?php if (!empty($disputes)): ?>
+        <section class="flex flex-col gap-3 rounded-xl border border-amber-300/40 bg-black/50 p-4">
+            <h2 class="text-lg font-bold"><i class="fa-solid fa-triangle-exclamation mr-2 text-amber-300" aria-hidden="true"></i>Reported results (<?= count($disputes) ?>)</h2>
+            <p class="max-w-3xl text-sm text-zinc-400">These games count although their final scoreboard was not seen, and a player of the game says the result is wrong.
+                Keep the result, or take the game out: it then no longer counts and the Elo is recalculated. Either way the decision is final.</p>
+            <?php foreach ($disputes as $d):
+                $g = $d['game'];
+                $sc = json_decode((string)($g['team_scores'] ?? ''), true) ?: []; ?>
+                <div class="flex flex-wrap items-center justify-between gap-3 border-t border-white/10 pt-3 text-sm">
+                    <div class="min-w-0">
+                        <a href="<?= $this->Url->build(['controller' => 'Competitive', 'action' => 'game', $g['id']]) ?>" class="font-bold text-blue-300 hover:underline">
+                            <?= h((string)($g['map'] ?? '?')) ?> &middot; <?= h((string)($g['team_size'] ?? '')) ?> &middot; CLA <?= (int)($sc['CLA']['flags'] ?? 0) ?> : <?= (int)($sc['RVSF']['flags'] ?? 0) ?> RVSF</a>
+                        <span class="text-zinc-400"><?= h((string)($g['started_at'] ?? '')) ?> UTC</span>
+                        <?php foreach ($d['reports'] as $r): ?>
+                            <div class="text-zinc-300"><b><?= h((string)($r['name'] ?? 'a player')) ?></b>: <?= $r['text'] !== null ? h((string)$r['text']) : '<span class="text-zinc-500">no comment</span>' ?></div>
+                        <?php endforeach; ?>
+                    </div>
+                    <?= $this->Form->create(null, ['class' => 'flex gap-2']) ?>
+                        <button type="submit" name="dispute_keep" value="<?= h((string)$g['id']) ?>" class="rounded border border-white/20 px-3 py-1.5 font-semibold hover:bg-white/10">Keep the result</button>
+                        <button type="submit" name="dispute_uncount" value="<?= h((string)$g['id']) ?>" class="rounded border border-red-400/60 px-3 py-1.5 font-semibold text-red-300 hover:bg-red-500/20"
+                                onclick="return confirm('Take this game out? It no longer counts and the Elo is recalculated.')">Do not count the game</button>
+                    <?= $this->Form->end() ?>
+                </div>
+            <?php endforeach; ?>
+        </section>
+    <?php endif; ?>
     <p class="max-w-3xl text-sm text-zinc-400">
         <?= count($players) ?> competitive players, <?= $linked ?> of them linked to a ladder profile. Similar names stand together.
         Tick the ones that are the same person, choose with <i class="fa-regular fa-circle-dot"></i> which one they are, or enter their ladder profile,

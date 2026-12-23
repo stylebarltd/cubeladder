@@ -5,6 +5,7 @@
  * @var \App\View\AppView $this
  * @var array $game comp_games row
  * @var array $players comp_player_stats rows (+ profile_name, country)
+ * @var array $dispute can / mine / count: may the viewer report this result (CompetitiveDisputes::state)
  * @var array|null $clanMatch the clans of a clan match [CLA => tag, RVSF => tag] (CompetitiveClans), or null
  */
 $flagMode = in_array($game['mode'], ['ctf', 'htf', 'tktf'], true);
@@ -54,6 +55,26 @@ $teamStyle = ['CLA' => ['band' => 'bg-red-600/45', 'text' => 'text-red-400'], 'R
                 <span class="text-amber-300">not counted: <?= h((string)$game['reason']) ?></span>
             <?php endif; ?>
         </p>
+        <?php /* the final scoreboard was not seen (CompetitiveTracker::UNSEEN_NOTE): say so; a player of the game
+                 may report a counted result, an admin decides (CompetitiveDisputes) */ ?>
+        <?php if (!empty($game['note'])): ?>
+            <div class="mt-3 flex max-w-3xl flex-col gap-2 rounded-lg border border-amber-300/40 bg-black/50 px-3.5 py-2.5 text-sm text-amber-100">
+                <p><i class="fa-solid fa-triangle-exclamation mr-1.5 text-amber-300" aria-hidden="true"></i><?= h(ucfirst((string)$game['note'])) ?>.
+                    A flag of the last seconds may be missing<?= $game['counted'] ? '; the game counts because the teams were 2 flags or more apart' : '' ?>.</p>
+                <?php if ($dispute['mine']): ?>
+                    <p class="text-zinc-300">You reported this result. An admin decides.</p>
+                <?php elseif ($dispute['can']): ?>
+                    <?= $this->Form->create(null, ['url' => ['action' => 'dispute', $game['id']], 'class' => 'flex flex-wrap items-center gap-2']) ?>
+                        <label for="dispute-text" class="sr-only">What was the real result?</label>
+                        <input type="text" name="text" id="dispute-text" maxlength="255" placeholder="What was the real result? (optional)"
+                               class="min-w-0 flex-1 rounded border border-white/20 bg-black/60 px-2.5 py-1.5 text-sm text-white placeholder:text-zinc-400">
+                        <button type="submit" class="rounded border border-amber-300/60 px-3 py-1.5 text-sm font-semibold text-amber-200 hover:bg-amber-500/20">Report this result as wrong</button>
+                    <?= $this->Form->end() ?>
+                <?php elseif ($dispute['count']): ?>
+                    <p class="text-zinc-300">Reported by <?= $dispute['count'] ?> <?= $dispute['count'] === 1 ? 'player' : 'players' ?> of this game. An admin decides.</p>
+                <?php endif; ?>
+            </div>
+        <?php endif; ?>
         <?php /* share: the link shows the match card as its preview */ ?>
         <div class="mt-4">
             <?= $this->element('comp_share', [

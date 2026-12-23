@@ -4,6 +4,7 @@ declare(strict_types=1);
 namespace App\Controller;
 
 use App\Service\CompetitiveClans;
+use App\Service\CompetitiveDisputes;
 use App\Service\CompetitiveRatings;
 use App\Service\CompetitiveTracker;
 use Cake\Core\Configure;
@@ -136,7 +137,30 @@ class CompetitiveController extends AppController
                 break;
             }
         }
-        $this->set(compact('game', 'players', 'clanMatch'));
+        // a result without the final scoreboard: its players may report it (CompetitiveDisputes)
+        $identity = $this->request->getAttribute('identity');
+        $dispute = (new CompetitiveDisputes())->state($game, $identity && $this->ownsPlayer($identity) ? (string)$identity->id : null);
+        $this->set(compact('game', 'players', 'clanMatch', 'dispute'));
+    }
+
+    /** A player of the game reports its result as wrong (only results without the final scoreboard); an admin decides */
+    public function dispute(string $id)
+    {
+        $this->request->allowMethod('post');
+        $game = $this->fetchTable('Games')->getConnection()
+            ->execute('SELECT * FROM comp_games WHERE id = ?', [$id])->fetch('assoc');
+        if (!$game) {
+            throw new NotFoundException();
+        }
+        $identity = $this->request->getAttribute('identity');
+        if ($identity && $this->ownsPlayer($identity)
+            && (new CompetitiveDisputes())->add($game, (string)$identity->id, (string)$this->request->getData('text'))) {
+            $this->Flash->success('Reported. An admin looks at this result and decides.');
+        } else {
+            $this->Flash->error('This result cannot be reported from here.');
+        }
+
+        return $this->redirect(['action' => 'game', $id]);
     }
 
     /** The clans: record in clan matches, against each other, and the clan matches (CompetitiveClans) */
