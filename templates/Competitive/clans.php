@@ -81,7 +81,7 @@ $banner = $matches ? $this->Layout->mapImage((string)$matches[0]['game']['map'])
     <section class="flex flex-col gap-3.5">
         <div class="flex flex-wrap items-baseline gap-x-3">
             <h2 class="text-2xl font-extrabold tracking-wide">Clan matches</h2>
-            <span class="text-sm text-zinc-400">games that did not count for the Elo are listed, but not in the records</span>
+            <span class="text-sm text-zinc-400">every clan match of 14 minutes or more counts for the clans, also when it did not count for the Elo</span>
         </div>
         <?php if (!$matches): ?>
             <p class="rounded-xl border border-white/10 bg-black/50 p-4 text-sm text-zinc-400">No clan match yet &ndash; the first one shows up here as soon as it ends.</p>
