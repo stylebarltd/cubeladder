@@ -217,6 +217,8 @@ $metals = [['1st place', 'text-yellow-300', 'border-t-yellow-300', 'ring-yellow-
                     <a href="<?= $this->Url->build(['action' => 'clans', '#' => \App\Service\CompetitiveClans::anchor($c['tag'])]) ?>" class="flex flex-col gap-1 rounded-lg border border-white/10 bg-black/50 px-3.5 py-3 hover:border-amber-300/50">
                         <span class="text-2xl font-extrabold leading-none"><?= h($c['tag']) ?></span>
                         <span class="text-xs text-zinc-400"><span class="font-bold text-green-400"><?= $c['wins'] ?></span> won &middot; <span class="font-bold text-red-400"><?= $c['losses'] ?></span> lost</span>
+                        <?php $wl = $c['losses'] > 0 ? $c['wins'] / $c['losses'] : (float)$c['wins']; ?>
+                        <span class="text-xs text-zinc-400" title="Wins per loss"><span class="font-bold tabular-nums <?= $wl >= 1.5 ? 'text-green-400' : ($wl >= 1 ? 'text-blue-300' : 'text-red-400') ?>"><?= number_format($wl, 2) ?></span> W/L ratio</span>
                     </a>
                 <?php endforeach; ?>
             </div>

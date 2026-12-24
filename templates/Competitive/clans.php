@@ -51,6 +51,9 @@ $banner = $matches ? $this->Layout->mapImage((string)$matches[0]['game']['map'])
                                 <span class="text-green-400"><?= $c['wins'] ?></span><span class="text-zinc-500"> &ndash; </span><span class="text-red-400"><?= $c['losses'] ?></span><?php if ($c['draws']): ?><span class="text-zinc-500"> &ndash; </span><span class="text-zinc-300"><?= $c['draws'] ?></span><?php endif; ?>
                             </div>
                             <div class="mt-1 text-[11px] uppercase tracking-widest text-zinc-400">won &ndash; lost<?= $c['draws'] ? ' &ndash; drawn' : '' ?></div>
+                            <?php // wins per loss, like a k/d ratio (no loss: the wins)
+                            $wl = $c['losses'] > 0 ? $c['wins'] / $c['losses'] : (float)$c['wins']; ?>
+                            <div class="mt-2 text-sm tabular-nums" title="Wins per loss"><span class="font-extrabold <?= $wl >= 1.5 ? 'text-green-400' : ($wl >= 1 ? 'text-blue-300' : 'text-red-400') ?>"><?= number_format($wl, 2) ?></span> <span class="text-[11px] uppercase tracking-widest text-zinc-400">W/L ratio</span></div>
                         </div>
                     <?php endif; ?>
                 </div>
