@@ -333,7 +333,17 @@ class AdminController extends AppController
     public function visitors()
     {
         $days = in_array((int)$this->request->getQuery('days'), [7, 30, 90, 365], true) ? (int)$this->request->getQuery('days') : 30;
-        $this->set('report', (new \App\Service\SiteVisits())->report($days));
+        $report = (new \App\Service\SiteVisits())->report($days);
+        // "Players who visited" can be sorted by a click on its column heads: days (default), views, last visit, name
+        $sort = in_array($this->request->getQuery('sort'), ['days', 'views', 'last', 'name'], true) ? $this->request->getQuery('sort') : 'days';
+        usort($report['players'], fn($a, $b) => match ($sort) {
+            'views' => [(int)$b['views'], (int)$b['days']] <=> [(int)$a['views'], (int)$a['days']],
+            'last' => strcmp((string)$b['last_seen'], (string)$a['last_seen']),
+            'name' => strcasecmp((string)$a['name'], (string)$b['name']),
+            default => [(int)$b['days'], (int)$b['views']] <=> [(int)$a['days'], (int)$a['views']],
+        });
+        $this->set('report', $report);
+        $this->set('sort', $sort);
         $this->set('tab', 'visitors');
     }
 

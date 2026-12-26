@@ -27,7 +27,7 @@ $card = 'rounded-xl border border-white/10 bg-black/50 p-4';
         </p>
         <div class="flex gap-1 text-sm">
             <?php foreach ([7, 30, 90, 365] as $d): ?>
-                <a href="?days=<?= $d ?>" class="rounded-lg px-2.5 py-1 font-semibold <?= $report['days'] === $d ? 'bg-white text-black' : 'bg-white/5 text-zinc-300 hover:bg-white/10' ?>"><?= $d ?> days</a>
+                <a href="?days=<?= $d ?>&amp;sort=<?= h($sort ?? 'days') ?>" class="rounded-lg px-2.5 py-1 font-semibold <?= $report['days'] === $d ? 'bg-white text-black' : 'bg-white/5 text-zinc-300 hover:bg-white/10' ?>"><?= $d ?> days</a>
             <?php endforeach; ?>
         </div>
     </div>
@@ -104,7 +104,7 @@ $card = 'rounded-xl border border-white/10 bg-black/50 p-4';
         </div>
     </div>
 
-    <section class="<?= $card ?>">
+    <section class="<?= $card ?>" id="players">
         <h2 class="mb-1 font-bold">Players who visited</h2>
         <p class="mb-3 text-xs text-zinc-500">Recognised by their cookie or their game IP. Everyone else is a guest.</p>
         <?php if (!$report['players']): ?>
@@ -113,8 +113,9 @@ $card = 'rounded-xl border border-white/10 bg-black/50 p-4';
         <div class="overflow-x-auto">
         <table class="w-full text-sm">
             <thead class="text-[11px] uppercase tracking-wide text-zinc-400">
-            <tr><th class="py-1 text-left font-normal">Player</th><th class="px-2 py-1 text-right font-normal">Days</th>
-                <th class="px-2 py-1 text-right font-normal">Views</th><th class="px-2 py-1 text-right font-normal">Last visit (UTC)</th></tr>
+            <?php $head = fn(string $key, string $label) => $this->Html->link($label . (($sort ?? 'days') === $key ? ' ▼' : ''), ['action' => 'visitors', '?' => ['days' => $report['days'] ?? null, 'sort' => $key], '#' => 'players'], ['class' => ($sort ?? 'days') === $key ? 'text-sky-300' : 'hover:text-sky-300', 'title' => 'Sort by ' . strtolower($label)]); ?>
+            <tr><th class="py-1 text-left font-normal"><?= $head('name', 'Player') ?></th><th class="px-2 py-1 text-right font-normal"><?= $head('days', 'Days') ?></th>
+                <th class="px-2 py-1 text-right font-normal"><?= $head('views', 'Views') ?></th><th class="px-2 py-1 text-right font-normal"><?= $head('last', 'Last visit (UTC)') ?></th></tr>
             </thead>
             <tbody>
             <?php foreach ($report['players'] as $p): ?>
