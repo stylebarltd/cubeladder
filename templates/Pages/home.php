@@ -110,6 +110,18 @@ $features = [
     </div>
 
     <div class="relative mx-auto w-full max-w-7xl px-4 pb-14 md:px-6">
+        <?php // Christmas 2026: the film The Three Kings (/kings). Shows until the end of the year, then goes by itself.
+        if (date('Y-m-d') <= '2026-12-31' && is_file(WWW_ROOT . 'video' . DS . 'kings.jpg')): ?>
+        <a href="/kings" class="group mb-4 flex items-center gap-4 overflow-hidden rounded-xl border border-amber-400/30 bg-black/60 p-4 backdrop-blur-[2px] transition hover:border-white/30">
+            <img src="/video/kings.jpg" alt="" width="1280" height="720" loading="lazy" class="h-16 w-auto shrink-0 rounded-lg border border-white/10">
+            <span class="min-w-0 flex-1">
+                <span class="block text-xs font-bold uppercase tracking-[0.3em] text-amber-300">Christmas 2026</span>
+                <span class="block text-xl font-extrabold text-white">The Three Kings</span>
+                <span class="block text-sm text-zinc-300">Our Christmas film: three kings, one star and a company of seventeen. Five minutes.</span>
+            </span>
+            <span class="whitespace-nowrap text-sm font-semibold text-amber-300"><i class="fa-solid fa-play mr-1"></i> <span class="hidden sm:inline">Watch the film</span> <i class="fa-solid fa-arrow-right transition group-hover:translate-x-1"></i></span>
+        </a>
+        <?php endif; ?>
         <!-- QR hunt teaser (in the hero): /run, the unlocks from QrHunt::UNLOCKS -->
         <section class="overflow-hidden rounded-xl border border-amber-400/30 bg-black/60 backdrop-blur-[2px] md:flex">
             <div class="flex-1 p-6">

@@ -58,6 +58,8 @@ return function (RouteBuilder $routes): void {
         $builder->connect('/', ['controller' => 'Pages', 'action' => 'display', 'home']);
         $builder->connect('/about', ['controller' => 'Pages', 'action' => 'display', 'about']);
         $builder->connect('/privacy', ['controller' => 'Pages', 'action' => 'display', 'privacy']);
+        // the 2026 Christmas film: now on the cubeLadder YouTube channel (the page templates/Pages/kings.php is not used any more)
+        $builder->redirect('/kings', 'https://www.youtube.com/watch?v=ZIAdQlNvlkw', ['status' => 302]);
         // QR codes hidden in our maps (QrHunt)
         // (the codes in the maps are uppercase, HTTPS://CUBELADDER.OVH/Q/<TOKEN>: QR alphanumeric mode keeps them small)
         $builder->connect('/q/{token}', ['controller' => 'Qr', 'action' => 'find'], ['pass' => ['token'], 'token' => '[A-Za-z0-9]{8,24}']);
