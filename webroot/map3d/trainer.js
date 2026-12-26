@@ -1,4 +1,4 @@
-// The aim trainer on /play (templates/Play/index.php): you stand on the lawn of cl_lost's Barracks and look around as
+// The aim trainer on /play (templates/Play/index.php): you stand on cl_aim, a small range, and look around as
 // in AssaultCube; players come up at different distances, some standing, some strafing. The rules and the numbers are
 // in src/Service/AimTrainer.php (the page hands them in as `rules`); the server replays every round from its shots.
 //
@@ -18,23 +18,21 @@ const ANIM = { idle: [0, 40], run: [40, 6], pain: [54, 4], death: [178, 6] };
 const MODEL_YAW = Math.PI / 2;
 
 /**
- * Where the player stands and the middle of the view (AC map coordinates): the Barracks' lawn on cl_lost, looking
- * east along it (ac-maps gen_lost.py: the Barracks' middle is 423/363, the house rows stand at y 319 and 407, the
- * east house at x 501; the lawn between them is flat).
+ * Where the player stands and the middle of the view (AC map coordinates): cl_aim, the trainer's own small range
+ * (ac-maps gen_aim.py). The yard is x 20..107, y 40..87 and flat; you stand at its west end and look east.
  */
-export const STAND = { x: 412.5, y: 363.5 }; // just past the swing set (403/369): it is behind you, the view is clear
-export const LOOK = { x: 480.5, y: 363.5 };
+export const STAND = { x: 24.5, y: 64 };
+export const LOOK = { x: 90, y: 64 };
 /** Targets stand in a fan in front of the player: this many degrees to each side, and never further to the side
- *  than the lawn is wide */
-const FAN_DEG = 46, SIDE = 22;
+ *  than the yard is wide (its walls are 24 away, a plinth runs along them) */
+const FAN_DEG = 46, SIDE = 19;
 /**
- * How near and how far they stand (cubes), per weapon. The SMG's bullets spread as in AC (up to +-35 per 1000 of
- * distance on each axis in a long burst): past 50 cubes half of a perfectly aimed burst misses a player, so its
- * targets stand at the distances AC's fights happen at. The sniper's reach to the east house's porch.
+ * How near and how far they stand (cubes), per weapon. Bullets spread as in AC (the pistol +-26 per 1000 of
+ * distance on each axis): the pistol's targets stand at the distances AC's fights happen at, the rifle's reach
+ * to the end of the range.
  */
-const RANGE = { smg: [10, 46], sniper: [22, 66] };
-/** Things on the lawn nobody stands in: the two picnic tables [x, y, radius] */
-const KEEP_OFF = [[445, 355, 5], [453, 377, 5]];
+const RANGE = { pistol: [10, 44], sniper: [20, 66] };
+const KEEP_OFF = [];
 /** AC's run speed is 16 cubes a second; strafing targets move at part of it */
 const RUN_SPEED = 16;
 
@@ -53,8 +51,8 @@ export function spawnTimes(rules) {
  * Near and far mix from the start; later targets strafe more often and faster.
  * Two targets that are up together never stand closer than 6 cubes.
  */
-export function layout(seed, rules, feet = 0, weapon = "smg") {
-  const r = rng(seed), times = spawnTimes(rules), out = [], [NEAR, FAR] = RANGE[weapon] || RANGE.smg;
+export function layout(seed, rules, feet = 0, weapon = "pistol") {
+  const r = rng(seed), times = spawnTimes(rules), out = [], [NEAR, FAR] = RANGE[weapon] || RANGE.pistol;
   times.forEach((at, k) => {
     let x = 0, y = 0, d = 0, a = 0;
     for (let tries = 0; tries < 60; tries++) {
@@ -76,8 +74,59 @@ export function layout(seed, rules, feet = 0, weapon = "smg") {
   return out;
 }
 
+/** The tracking game: the box its one player moves in (cubes ahead of you, cubes to each side), the path's time step */
+const TRACK = { near: 14, far: 36, side: 15, stepMs: 10 };
+
+/**
+ * The tracking game's one target (KillerRay's idea): a player who never dies and never stands still. The round is
+ * cut into phases of rules.trackPhaseMs; each is faster than the one before and changes direction sooner, and
+ * moves in one of the ways AC players do: sidesteps (a, d), strafe runs on a diagonal (a+s then w+d, or s+d then
+ * w+a), circles, and from the middle of the round anything at any moment. The first two phases are sidesteps.
+ * The whole path is worked out here from the seed, a point every 10 ms; placeAt() reads it.
+ */
+export function trackTarget(seed, rules, feet = 0) {
+  const r = rng(seed), dt = TRACK.stepMs, n = Math.ceil(rules.roundMs / dt) + 2, path = new Float32Array(n * 2);
+  const phases = Math.ceil(rules.roundMs / rules.trackPhaseMs), D = Math.SQRT1_2;
+  let x = (TRACK.near + TRACK.far) / 2, y = 0, vx = 0, vy = 0, dx = 0, dy = 1, legEnd = 0, flip = 1, turn = 1, diag = 1, kind = "side", phase = -1;
+  for (let i = 0; i < n; i++) {
+    const ms = i * dt, ph = Math.min(phases - 1, Math.floor(ms / rules.trackPhaseMs)), level = ph / Math.max(1, phases - 1);
+    const speed = RUN_SPEED * (0.35 + 0.63 * level);
+    if (ph !== phase) {
+      phase = ph;
+      const pick = r();
+      kind = ph < 2 ? "side" : ph >= phases - 2 ? "erratic" : pick < 0.3 ? "side" : pick < 0.6 ? "diag" : pick < 0.8 ? "circle" : "erratic";
+      diag = r() < 0.5 ? 1 : -1; legEnd = ms;
+    }
+    if (ms >= legEnd) {
+      legEnd = ms + (950 - 620 * level) * (0.65 + 0.7 * r());
+      flip = -flip;
+      if (kind === "side") { dx = 0; dy = flip; }
+      else if (kind === "diag") { dx = flip * D; dy = flip * diag * D; }
+      else if (kind === "circle") { if (r() < 0.35) turn = -turn; }
+      else { const a = r() * 2 * Math.PI; dx = Math.cos(a) * 0.6; dy = Math.sin(a) < 0 ? -1 : 1; const l = Math.hypot(dx, dy); dx /= l; dy /= l; }
+    }
+    if (kind === "circle") { // a circle of 6 cubes: the direction turns at speed / radius
+      const w = turn * speed / 6 * dt / 1000, c = Math.cos(w), sn = Math.sin(w), l = Math.hypot(dx, dy) || 1;
+      [dx, dy] = [(dx * c - dy * sn) / l, (dx * sn + dy * c) / l];
+    }
+    // the edge of the box turns them round
+    if ((x <= TRACK.near && dx < 0) || (x >= TRACK.far && dx > 0)) dx = -dx;
+    if ((y <= -TRACK.side && dy < 0) || (y >= TRACK.side && dy > 0)) { dy = -dy; flip = -flip; }
+    // a player does not turn on the spot: the speed follows the keys within about a tenth of a second
+    const k = Math.min(1, dt / 90);
+    vx += (dx * speed - vx) * k; vy += (dy * speed - vy) * k;
+    x += vx * dt / 1000; y += vy * dt / 1000;
+    path[i * 2] = STAND.x + x; path[i * 2 + 1] = STAND.y + y;
+  }
+  return { k: 0, at: 0, feet, team: seed % 2, forever: true, path, stepMs: dt };
+}
+
 /** A target's place at game time ms (AC coordinates) and which way it runs (-1, 0, 1 along its line). */
 export function placeAt(t, ms) {
+  if (t.path) {
+    const f = Math.max(0, Math.min(t.path.length / 2 - 1.001, ms / t.stepMs)), i = Math.floor(f), u = f - i;
+    return { x: t.path[i * 2] + (t.path[i * 2 + 2] - t.path[i * 2]) * u, y: t.path[i * 2 + 1] + (t.path[i * 2 + 3] - t.path[i * 2 + 1]) * u, feet: t.feet, dir: 1 };
+  }
   if (!t.strafes) return { x: t.x, y: t.y, feet: t.feet, dir: 0 };
   // a triangle wave: back and forth along the line at a steady speed, as a player strafing
   const period = 4 * t.amp / t.speed * 1000;
@@ -93,7 +142,7 @@ export class Crowd {
   constructor(scene) {
     this.group = new THREE.Group();
     scene.add(this.group);
-    this.floor = 0;        // height of the lawn (three y): pieces and the grenade land on it
+    this.floor = 0;        // height of the floor (three y): pieces and the grenade land on it
     this.up = new Map();   // k -> { mesh, t, hurtAt, deadAt }
     this.fx = [];          // short effects: { obj, born, life, step(age 0..1) }
     const loader = new THREE.TextureLoader();
@@ -118,7 +167,7 @@ export class Crowd {
     const mesh = new THREE.Mesh(this.frame("idle", 0), new THREE.MeshBasicMaterial({ map: this.skins[t.team], color: new THREE.Color().setScalar(1.7) }));
     mesh.scale.set(1, 1, -1); // the viewer's AC -> three mapping mirrors; unmirror so the skin reads right
     mesh.frustumCulled = false; // the frames differ, the bounding box is the first one's
-    // a soft round shadow puts the player on the lawn
+    // a soft round shadow puts the player on the floor
     const shadow = new THREE.Mesh(SHADOW, new THREE.MeshBasicMaterial({ color: 0x000000, transparent: true, opacity: 0.26, depthWrite: false }));
     shadow.rotation.x = -Math.PI / 2;
     this.group.add(mesh, shadow);
@@ -229,7 +278,7 @@ export class Crowd {
       if (rest) return rest;
       const s = (ms - thrownAt) / 1000;
       const p = new THREE.Vector3(from.x + vel.x * s, from.y + vel.y * s - G * s * s / 2, from.z + vel.z * s);
-      if (p.y <= this.floor + 0.3 && s > 0) { p.y = this.floor + 0.3; rest = p; } // lands and stays (no bounce: the lawn is flat)
+      if (p.y <= this.floor + 0.3 && s > 0) { p.y = this.floor + 0.3; rest = p; } // lands and stays (no bounce: the floor is flat)
       return p;
     };
     return {

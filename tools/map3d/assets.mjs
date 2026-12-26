@@ -142,11 +142,11 @@ fs.writeFileSync(path.join(out, "models/game/pickups.json"), JSON.stringify(pick
 for (const f of ["pickup_ammo_clip", "pickup_health", "pickup_armour", "pickup_helmet", "tick9"]) if (!copy(`audio/misc/${f}.ogg`, `sounds/misc/${f}.ogg`)) missing.push(f);
 
 // Aim trainer (/play, trainer.js): the submachine gun and the sniper rifle in the hand, the grenade in the air, their sounds.
-for (const f of ["models/weapons/subgun/tris_high.md3", "models/weapons/subgun/skin_weapon.jpg", "models/weapons/sniper/tris_high.md3", "models/weapons/sniper/skin_weapon.jpg",
+for (const f of ["models/weapons/pistol/tris_high.md3", "models/weapons/pistol/skin_weapon.jpg", "models/weapons/subgun/tris_high.md3", "models/weapons/subgun/skin_weapon.jpg", "models/weapons/sniper/tris_high.md3", "models/weapons/sniper/skin_weapon.jpg",
   "models/weapons/grenade/static/tris.md2", "models/weapons/grenade/static/skin.jpg"]) {
   if (!copy(f, f.replace(/^models\//, "models/game/"))) missing.push(f);
 }
-for (const f of ["weapon/sub", "weapon/sub_reload", "weapon/sniper", "weapon/sniper_reload", "weapon/grenade_pull", "weapon/grenade_throw", "weapon/grenade_exp", "weapon/clip_empty"]) {
+for (const f of ["weapon/usp", "weapon/sub", "weapon/sniper", "weapon/grenade_pull", "weapon/grenade_throw", "weapon/grenade_exp", "weapon/clip_empty"]) {
   if (!copy(`audio/${f}.ogg`, `sounds/${f}.ogg`)) missing.push(f);
 }
 

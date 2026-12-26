@@ -1,6 +1,6 @@
 <?php
 /**
- * Aim trainer (/play), 3D since 2026-12-26: first person on cl_lost's Barracks lawn with the
+ * Aim trainer (/play), 3D since 2026-12-26: first person on cl_aim (a small range of its own) with the
  * map viewer's game kit (webroot/map3d: walk.js, game.js, aim3d.js hit tests,
  * trainer.js targets). Full window, no site layout, as /run. The crosshair
  * stays in the middle and the mouse turns the view with AssaultCube's own
@@ -11,6 +11,8 @@
  * @var \App\View\AppView $this
  * @var array $week
  * @var array $allTime
+ * @var array $trackWeek the tracking game's boards
+ * @var array $trackAll
  * @var string|null $linkCode
  * @var \App\Model\Entity\Player|null $authPlayer
  */
@@ -18,14 +20,14 @@ use App\Service\AimTrainer;
 
 $csrf = (string)$this->request->getAttribute('csrfToken');
 $ogSite = rtrim((string)\Cake\Core\Configure::read('Ladder.discord.site') ?: 'https://cubeladder.ovh', '/');
-$ogText = sprintf('%d seconds in 3D on %s with the submachine gun or the sniper rifle and %d grenades - with your AssaultCube sensitivity. A weekly and an all-time board.',
+$ogText = sprintf('%d seconds in 3D on %s with the pistol or the sniper rifle and %d grenades, or tracking a moving player with the submachine gun - with your AssaultCube sensitivity. Weekly and all-time boards.',
     AimTrainer::ROUND_SECONDS, AimTrainer::MAP, AimTrainer::GRENADES);
 $rules = [
     'roundMs' => AimTrainer::ROUND_MS, 'countdownMs' => AimTrainer::COUNTDOWN_MS, 'map' => AimTrainer::MAP,
     'weapons' => AimTrainer::WEAPONS, 'health' => AimTrainer::HEALTH,
     'spawnFirstMs' => AimTrainer::SPAWN_FIRST_MS, 'spawnStepMs' => AimTrainer::SPAWN_STEP_MS, 'spawnMinMs' => AimTrainer::SPAWN_MIN_MS,
-    'lifeMs' => AimTrainer::LIFE_MS, 'grenades' => AimTrainer::GRENADES, 'fuseMs' => AimTrainer::NADE_FUSE_MS,
-    'points' => ['smgHit' => AimTrainer::POINTS_SMG_HIT, 'sniperBody' => AimTrainer::POINTS_SNIPER_BODY, 'sniperHead' => AimTrainer::POINTS_SNIPER_HEAD,
+    'lifeMs' => AimTrainer::LIFE_MS, 'trackPhaseMs' => AimTrainer::TRACK_PHASE_MS, 'grenades' => AimTrainer::GRENADES, 'fuseMs' => AimTrainer::NADE_FUSE_MS,
+    'points' => ['pistolBody' => AimTrainer::POINTS_PISTOL_BODY, 'pistolHead' => AimTrainer::POINTS_PISTOL_HEAD, 'sniperBody' => AimTrainer::POINTS_SNIPER_BODY, 'sniperHead' => AimTrainer::POINTS_SNIPER_HEAD,
         'kill' => AimTrainer::POINTS_KILL, 'streak' => AimTrainer::POINTS_STREAK, 'every' => AimTrainer::STREAK,
         'gib' => AimTrainer::POINTS_GIB, 'multiGib' => AimTrainer::POINTS_MULTI_GIB],
 ];
@@ -66,11 +68,13 @@ $rules = [
   @media (max-width: 860px) { .cols { grid-template-columns: 1fr; } }
   h3 { margin: 0 0 8px; font-size: 12px; letter-spacing: .14em; text-transform: uppercase; color: var(--dim); font-weight: 700; display: flex; justify-content: space-between; gap: 8px; }
   h3 small { text-transform: none; letter-spacing: 0; font-weight: 400; }
-  .weapons { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+  .weapons { display: grid; grid-template-columns: 1fr 1fr 1fr; gap: 10px; }
   .weapons button { text-align: left; padding: 12px 14px; border-radius: 12px; border: 1px solid var(--line); background: #151923; color: inherit; cursor: pointer; font: inherit; transition: border-color .12s, background .12s, transform .12s; }
   .weapons button:hover { transform: translateY(-1px); border-color: #46506a; }
   .weapons button.on { border-color: var(--gold); background: linear-gradient(180deg, #2b2513, #1a1810); }
-  .weapons b { display: block; font-size: 17px; }
+  .weapons b { display: block; font-size: 16px; }
+  .weapons i { display: block; font: 700 9px ui-monospace, monospace; letter-spacing: .18em; color: var(--gold); font-style: normal; text-transform: uppercase; margin-bottom: 3px; }
+  @media (max-width: 620px) { .weapons { grid-template-columns: 1fr; } }
   .weapons small { display: block; color: var(--dim); font-size: 12px; margin-top: 2px; }
   .box { border: 1px solid var(--line); border-radius: 12px; padding: 14px; margin-top: 14px; background: rgba(21,25,35,.7); }
   .fields { display: grid; grid-template-columns: repeat(3, 1fr); gap: 10px; }
@@ -112,9 +116,8 @@ $rules = [
   #score b { color: var(--gold); } #timer.low b { color: var(--red); }
   #bar { position: absolute; top: 0; left: 0; height: 3px; background: var(--gold); width: 100%; transform-origin: left; }
   #ammo { position: absolute; bottom: 20px; right: 26px; text-align: right; text-shadow: 0 2px 6px #000; }
-  #ammo b { font: 800 40px/1 ui-monospace, monospace; color: #fff; } #ammo span { font: 700 18px ui-monospace, monospace; color: var(--dim); }
+  #ammo b { font: 800 40px/1 ui-monospace, monospace; color: #fff; } 
   #ammo small { display: block; font: 700 11px ui-monospace, monospace; letter-spacing: .16em; color: var(--dim); text-transform: uppercase; margin-top: 2px; }
-  #ammo.reload b { color: var(--gold); font-size: 22px; letter-spacing: .1em; }
   #nades { position: absolute; bottom: 22px; left: 26px; display: flex; gap: 6px; align-items: center; font: 700 11px ui-monospace, monospace; letter-spacing: .16em; color: var(--dim); text-transform: uppercase; text-shadow: 0 2px 6px #000; }
   #nades i { width: 14px; height: 18px; border-radius: 5px 5px 7px 7px; background: #7d9a4a; border: 1px solid #1c2410; box-shadow: inset 0 -5px 0 rgba(0,0,0,.25); }
   #nades i.used { background: transparent; border-color: rgba(255,255,255,.25); box-shadow: none; }
@@ -166,7 +169,7 @@ $rules = [
   <div id="feed"></div>
   <div id="count" hidden></div>
   <div id="nades"></div>
-  <div id="ammo"><b>30</b><span> / 30</span><small></small></div>
+  <div id="ammo"><b>&infin;</b><small></small></div>
   <div id="rawnote"></div>
 </div>
 
@@ -177,14 +180,15 @@ $rules = [
     <a class="home" href="/">&#8592; Home</a>
   </div>
   <div class="muted" style="margin-top:6px"><?= AimTrainer::ROUND_SECONDS ?> seconds in first person, as in AssaultCube: the crosshair stays in the middle and your mouse turns the view &ndash;
-    with your own AC sensitivity. Players come up near and far, some stand, some strafe. Desktop with a mouse. Just for fun &ndash; not part of the ladder.</div>
+    with your own AC sensitivity. Two games: <b>aim</b> (pistol or sniper rifle, players come up near and far, some stand, some strafe) and <b>tracking</b> (submachine gun, one player who keeps moving). Desktop with a mouse. Just for fun &ndash; not part of the ladder.</div>
 
   <div class="cols">
     <div>
-      <h3>Weapon</h3>
+      <h3>Game and weapon</h3>
       <div class="weapons" id="weapons">
-        <button type="button" data-weapon="smg"><b>Submachine gun</b><small>A-ARD/10 &middot; automatic, <?= AimTrainer::WEAPONS['smg']['mag'] ?> rounds &middot; <?= (int)ceil(AimTrainer::HEALTH / AimTrainer::WEAPONS['smg']['damage']) ?> hits kill, as in the game &middot; short bursts spread less</small></button>
-        <button type="button" data-weapon="sniper"><b>Sniper rifle</b><small>AD-81 &middot; <?= AimTrainer::WEAPONS['sniper']['mag'] ?> rounds, scope on right click &middot; a headshot kills, the body takes two</small></button>
+        <button type="button" data-weapon="pistol"><i>Aim</i><b>Pistol</b><small>semi-automatic: one shot a click &middot; a headshot kills, the body takes <?= (int)ceil(AimTrainer::HEALTH / AimTrainer::WEAPONS['pistol']['damage']) ?></small></button>
+        <button type="button" data-weapon="sniper"><i>Aim</i><b>Sniper rifle</b><small>AD-81 &middot; hold the right mouse button for the scope &middot; a headshot kills, the body takes two</small></button>
+        <button type="button" data-weapon="track"><i>Tracking</i><b>Submachine gun</b><small>automatic &middot; one player who never dies and never stands still: stay on them. Faster every <?= AimTrainer::TRACK_PHASE_MS / 1000 ?> seconds</small></button>
       </div>
 
       <div class="box">
@@ -214,7 +218,7 @@ $rules = [
         </div>
       </div>
 
-      <div class="keys"><kbd>Left mouse</kbd> fire &nbsp; <kbd>Right mouse</kbd> scope (sniper) &nbsp; <kbd>G</kbd> or <kbd>middle mouse</kbd> grenade &nbsp; <kbd>R</kbd> reload &nbsp; <kbd>Esc</kbd> pause</div>
+      <div class="keys"><kbd>Left mouse</kbd> fire &nbsp; <kbd>Right mouse</kbd> hold: scope (sniper), grenade (pistol) &nbsp; <kbd>G</kbd> or <kbd>middle mouse</kbd> grenade &nbsp; <kbd>Esc</kbd> pause</div>
       <button class="go" id="play" type="button" disabled>LOADING&hellip;</button>
       <div class="muted" style="margin-top:8px" id="who">
         <?= $authPlayer
@@ -233,16 +237,18 @@ $rules = [
         <div class="muted">The servers' logs are read every 10 minutes; this page recognises you by itself. The code is valid for <?= \App\Service\PlayerLink::VALID_HOURS ?> hours.</div>
       </div>
       <?php endif; ?>
-      <h3>This week <small>resets Monday 00:00 UTC</small></h3>
+      <h3><span>This week &middot; <span class="modename"></span></span> <small>resets Monday 00:00 UTC</small></h3>
       <div id="week"></div>
-      <h3 style="margin-top:18px">All time <small>the top 10 are in the <a href="/players/hall_of_fame/aim-trainer" style="color:#7fb0ff">Hall of Fame</a></small></h3>
+      <h3 style="margin-top:18px"><span>All time &middot; <span class="modename"></span></span> <small id="hofnote">the top 10 are in the <a href="/players/hall_of_fame/aim-trainer" style="color:#7fb0ff">Hall of Fame</a></small></h3>
       <div id="all"></div>
       <div class="box">
         <h3>Points</h3>
         <div class="muted" style="color:#c9cfdb">
-          SMG hit <b><?= AimTrainer::POINTS_SMG_HIT ?></b> &middot; sniper body <b><?= AimTrainer::POINTS_SNIPER_BODY ?></b> &middot; sniper headshot <b><?= AimTrainer::POINTS_SNIPER_HEAD ?></b><br>
+          pistol body <b><?= AimTrainer::POINTS_PISTOL_BODY ?></b> &middot; pistol headshot <b><?= AimTrainer::POINTS_PISTOL_HEAD ?></b><br>
+          sniper body <b><?= AimTrainer::POINTS_SNIPER_BODY ?></b> &middot; sniper headshot <b><?= AimTrainer::POINTS_SNIPER_HEAD ?></b><br>
           every kill <b>+<?= AimTrainer::POINTS_KILL ?></b> &middot; grenade gib <b><?= AimTrainer::POINTS_GIB ?></b>, each more with the same grenade <b>+<?= AimTrainer::POINTS_MULTI_GIB ?></b><br>
-          <?= AimTrainer::STREAK ?> in a row without one getting away <b>+<?= AimTrainer::POINTS_STREAK ?></b> &middot; <?= AimTrainer::GRENADES ?> grenades a round
+          tracking: every hit scores the speed level, <b>1</b> to <b><?= (int)ceil(AimTrainer::ROUND_MS / AimTrainer::TRACK_PHASE_MS) ?></b><br>
+          <?= AimTrainer::STREAK ?> in a row without one getting away <b>+<?= AimTrainer::POINTS_STREAK ?></b> &middot; <?= AimTrainer::GRENADES ?> grenades a round &middot; no reloading
         </div>
         <div class="muted" style="margin-top:6px">A target stays <?= number_format(AimTrainer::LIFE_MS / 1000, 1) ?> seconds. The server replays every round from its shots; the score is its own.</div>
       </div>
@@ -273,7 +279,7 @@ import { Viewer } from "/map3d/viewer.js";
 import { Walker } from "/map3d/walk.js";
 import { GameKit, crosshairImage } from "/map3d/game.js";
 import { raycube, hitTarget } from "/map3d/aim3d.js";
-import { Crowd, layout, placeAt, STAND, LOOK } from "/map3d/trainer.js";
+import { Crowd, layout, trackTarget, placeAt, STAND, LOOK } from "/map3d/trainer.js";
 
 const RULES = <?= json_encode($rules) ?>;
 const ME = <?= json_encode($authPlayer?->id) ?>;
@@ -285,19 +291,23 @@ const post = async (path, data) => (await fetch(path, { method: "POST", headers:
 const P = RULES.points;
 // AC's numbers the server does not need (server.h guns[], weapon.cpp): spread, and how the view kicks up
 const GUN = {
-  smg: { model: "subgun", sound: "weapon/sub", reloadSound: "weapon/sub_reload", recoilincrease: 5, recoilbase: 25, maxrecoil: 50, backfade: 188,
-    spread: (shots) => (shots > 2 ? 70 : 45 + (shots > 0 ? (shots === 1 ? 5 : 10) : 0)) },
-  sniper: { model: "sniper", sound: "weapon/sniper", reloadSound: "weapon/sniper_reload", recoilincrease: 10, recoilbase: 85, maxrecoil: 85, backfade: 100,
-    spread: (shots, scoped) => (scoped ? 1 : 50) },
+  pistol: { model: "pistol", sound: "weapon/usp", recoilincrease: 6, recoilbase: 35, maxrecoil: 58, backfade: 125, spread: () => 53 },
+  // the scope settles for SCOPESETTLETIME 180 ms, then the rifle is exact (weapon.cpp sniperrifle::dynspread)
+  // the tracking game's submachine gun: automatic, wider with every shot of a burst (weapon.cpp subgun::dynspread)
+  track: { model: "subgun", sound: "weapon/sub", auto: true, recoilincrease: 5, recoilbase: 25, maxrecoil: 50, backfade: 188,
+    spread: (scopedFor, shots) => (shots > 2 ? 70 : 45 + (shots > 0 ? (shots === 1 ? 5 : 10) : 0)) },
+  sniper: { model: "sniper", sound: "weapon/sniper", recoilincrease: 10, recoilbase: 85, maxrecoil: 85, backfade: 100,
+    spread: (scopedFor) => (scopedFor === null ? 50 : scopedFor > 180 ? 1 : Math.max(Math.floor(50 * (180 - scopedFor) / 180), 1)) },
 };
 const SCOPE_FOV = 50, SCOPE_SENS = 0.5;   // AC's defaults: scopefov 50, scopesensscale 0.5
 const NADE_RADIUS = 7.5, NADE_SPEED = 46; // cubes: who stands this close to the bang is gibbed; the throw's speed
 
 // ---- settings (kept in this browser) --------------------------------------------
-// the default crosshair is a cyan cross with an outline: it reads on the lawn, the yellow houses and the sky alike
-const DEFAULTS = { weapon: "smg", sens: 3, dpi: 800, fov: 90, xstyle: "cross", xcolor: "#00e5ff", xoutline: 1, xsize: 10, xgap: 4, xthick: 2 };
+// the default crosshair is a cyan cross with an outline: it reads on the stone floor, the walls and the sky alike
+const DEFAULTS = { weapon: "pistol", sens: 3, dpi: 800, fov: 90, xstyle: "cross", xcolor: "#00e5ff", xoutline: 1, xsize: 10, xgap: 4, xthick: 2 };
 let S = { ...DEFAULTS };
 try { S = { ...DEFAULTS, ...JSON.parse(localStorage.getItem("aim.settings") || "{}") }; } catch {}
+if (!GUN[S.weapon]) S.weapon = DEFAULTS.weapon; // the submachine gun of the first days is gone
 const save = () => { try { localStorage.setItem("aim.settings", JSON.stringify(S)); } catch {} };
 const num = (v, min, max, d) => { const n = Number(v); return Number.isFinite(n) ? Math.max(min, Math.min(max, n)) : d; };
 /** cm of mouse way for a full turn: 360 / (sensitivity / 33) counts, at DPI counts an inch */
@@ -329,6 +339,7 @@ function showSettings() {
   document.querySelectorAll("#weapons button").forEach((b) => b.classList.toggle("on", b.dataset.weapon === S.weapon));
   for (const k of ["xsize", "xgap", "xthick", "xcolor", "xoutline"]) $(k).closest("label").style.opacity = S.xstyle === "ac" ? 0.4 : 1;
   drawCrosshairs();
+  showBoards();
 }
 function readSettings() {
   S.sens = num($("sens").value, 0.1, 100, DEFAULTS.sens); S.dpi = num($("dpi").value, 100, 32000, DEFAULTS.dpi); S.fov = Math.round(num($("fov").value, 75, 120, 90));
@@ -340,15 +351,22 @@ for (const k of ["sens", "dpi", "fov", "xstyle", "xcolor", "xoutline", "xsize", 
 document.querySelectorAll("#weapons button").forEach((b) => b.addEventListener("click", () => { S.weapon = b.dataset.weapon; save(); showSettings(); kit.showGun(false); }));
 
 // ---- boards ----------------------------------------------------------------------
+const BOARDS = { aim: { week: <?= json_encode($week) ?>, all: <?= json_encode($allTime) ?> }, track: { week: <?= json_encode($trackWeek) ?>, all: <?= json_encode($trackAll) ?> } };
+const modeOf = (weapon) => (weapon === "track" ? "track" : "aim");
+/** The boards of the game the chosen weapon belongs to */
+function showBoards() {
+  const mode = modeOf(S.weapon);
+  document.querySelectorAll(".modename").forEach((e) => { e.textContent = mode === "track" ? "tracking" : "aim"; });
+  $("hofnote").hidden = mode === "track";
+  board($("week"), BOARDS[mode].week); board($("all"), BOARDS[mode].all);
+}
 function board(el, rows) {
   el.innerHTML = rows.length ? `<table><thead><tr><th class="l">#</th><th class="l">Player</th><th></th><th>Accuracy</th><th>Points</th></tr></thead><tbody>${rows.map((r, i) =>
     `<tr class="${r.player_id === ME ? "me" : ""}"${r.avg_reaction_ms ? ` title="reaction ${r.avg_reaction_ms} ms · ${r.headshots} headshots · ${r.gibs} gibs"` : ""}>
       <td class="n">${i + 1}</td><td><a href="/players/view/${esc(r.player_id)}">${esc(r.name)}</a> ${flagEmoji(r.country)}</td>
-      <td class="w">${r.weapon === "sniper" ? "SNIPER" : "SMG"}</td><td class="c">${r.accuracy}%</td><td class="s">${r.score}</td></tr>`).join("")}</tbody></table>`
-    : `<p class="empty">Nobody yet &ndash; the 3D trainer starts with empty boards. Be the first.</p>`;
+      <td class="w">${r.weapon === "track" ? "" : esc(String(r.weapon || "").toUpperCase())}</td><td class="c">${r.accuracy}%</td><td class="s">${r.score}</td></tr>`).join("")}</tbody></table>`
+    : `<p class="empty">Nobody yet. Be the first.</p>`;
 }
-board($("week"), <?= json_encode($week) ?>);
-board($("all"), <?= json_encode($allTime) ?>);
 
 // ---- the world -------------------------------------------------------------------
 const viewer = new Viewer($("view"));
@@ -367,7 +385,7 @@ window.addEventListener("touchstart", () => { touched = true; }, { passive: true
     viewer.setMap(map);
     // behind the menu: the view the round starts with
     viewer.setWalkView(true);
-    // the lawn is flat: its height under the standing point is every target's (a heightfield cube: floor - vdelta / 4)
+    // the range is flat: the floor's height under the standing point is every target's (a heightfield cube: floor - vdelta / 4)
     const cell = (Math.floor(STAND.y) << map.sfactor) + Math.floor(STAND.x);
     feet = map.cubes.floor[cell] - (map.cubes.type[cell] === 2 ? map.cubes.vdelta[cell] / 4 : 0);
     crowd.floor = feet;
@@ -388,10 +406,10 @@ async function startRound() {
   $("play").disabled = false;
   if (!r.token) { $("play").textContent = r.error || "Could not start. Try again."; return; }
   const w = RULES.weapons[r.weapon];
-  run = { token: r.token, weapon: r.weapon, w, gun: GUN[r.weapon], targets: layout(r.seed, RULES, feet, r.weapon), next: 0, hp: new Map(), ms: 0, phase: "count",
-    countEnd: performance.now() + RULES.countdownMs, shots: [], nades: [], flying: [], nadesLeft: RULES.grenades, lastNade: -1e9,
+  run = { token: r.token, weapon: r.weapon, w, gun: GUN[r.weapon], targets: r.weapon === "track" ? [trackTarget(r.seed, RULES, feet)] : layout(r.seed, RULES, feet, r.weapon), next: 0, hp: new Map(), ms: 0, phase: "count",
+    countEnd: performance.now() + RULES.countdownMs, shots: [], nades: [], flying: [], nadesLeft: r.weapon === "track" ? 0 : RULES.grenades, lastNade: -1e9, track: r.weapon === "track", burst: 0,
     score: 0, streak: 0, fired: 0, hits: 0, heads: 0, kills: 0, gibs: 0, escaped: 0,
-    ammo: w.mag, reloadUntil: 0, lastShot: -1e9, burst: 0, scoped: false, scopedAt: 0 };
+    lastShot: -1e9, scoped: false, scopedAt: 0 };
   crowd.clear();
   $("menu").hidden = true; $("result").hidden = true; $("hud").hidden = false; $("feed").innerHTML = ""; $("streak").textContent = "";
   walker.fov = S.fov;
@@ -418,23 +436,19 @@ let trigger = false, click = false;
 document.addEventListener("mousedown", (e) => {
   if (!run || !walker.locked()) return;
   if (e.button === 0) { trigger = true; click = true; }
-  if (e.button === 2 && run.weapon === "sniper" && run.phase === "play") setScope(!run.scoped);
+  // the right button as AC binds it: hold for the scope with the rifle (released: scope off), a quick grenade with any other weapon
+  if (e.button === 2 && run.phase === "play") { if (run.weapon === "sniper") setScope(true); else throwNade(); } // tracking has no grenades: throwNade() does nothing there
   if (e.button === 1) { e.preventDefault(); throwNade(); }
 });
-document.addEventListener("mouseup", (e) => { if (e.button === 0) trigger = false; });
+document.addEventListener("mouseup", (e) => {
+  if (e.button === 0) trigger = false;
+  if (e.button === 2 && run?.scoped) setScope(false);
+});
 document.addEventListener("contextmenu", (e) => { if (run) e.preventDefault(); });
 window.addEventListener("keydown", (e) => {
   if (!run || run.phase !== "play" || !walker.playing()) return;
-  if (e.code === "KeyR") reload();
   if (e.code === "KeyG") throwNade();
 });
-
-function reload() {
-  if (run.reloadUntil > run.ms || run.ammo === run.w.mag) return;
-  run.reloadUntil = run.ms + run.w.reload;
-  walker.sounds.play(run.gun.reloadSound);
-  if (run.scoped) setScope(false);
-}
 
 function feed(text, cls = "") {
   const d = document.createElement("div");
@@ -455,17 +469,16 @@ function killed(points, label, cls) {
 const _dir = new THREE.Vector3(), _euler = new THREE.Euler(0, 0, 0, "YXZ");
 function shoot(p) {
   const g = run.gun;
-  run.ammo--; run.lastShot = run.ms; run.fired++;
+  run.lastShot = run.ms; run.fired++;
   run.burst++; // shots of this burst, from 1 (weapon.cpp gun::attack)
   walker.sounds.play(g.sound); kit.kick();
   walker.camera.getWorldDirection(_dir);
-  // AC's spread (weapon.cpp attackphysics): a random offset per axis, +-spread/2 per 1000 of distance; the scope settles after a moment
-  const settled = run.scoped && run.ms - run.scopedAt > 250;
-  const sp = g.spread(run.burst, settled), rnd = () => (sp > 1 ? (Math.floor(Math.random() * sp) - sp / 2) / 1000 : 0);
+  // AC's spread (weapon.cpp attackphysics): a random offset per axis, +-spread/2 per 1000 of distance
+  const sp = g.spread(run.scoped ? run.ms - run.scopedAt : null, run.burst), rnd = () => (sp > 1 ? (Math.floor(Math.random() * sp) - sp / 2) / 1000 : 0);
   const ray0 = { x: _dir.x + rnd(), y: _dir.z + rnd(), z: _dir.y + rnd() }, len = Math.hypot(ray0.x, ray0.y, ray0.z);
   const ray = { x: ray0.x / len, y: ray0.y / len, z: ray0.z / len }, o = { ...p.o };
-  // recoil (weapon.cpp attackphysics): the view gets an upward push that grows with the burst
-  p.pitchvel = Math.min((run.burst / g.recoilincrease) ** 2 + g.recoilbase / 10, g.maxrecoil / 10);
+  // recoil (weapon.cpp attackphysics): the view gets an upward push, growing with an automatic burst (one shot a click: always the first)
+  p.pitchvel = Math.min(((g.auto ? run.burst : 1) / g.recoilincrease) ** 2 + g.recoilbase / 10, g.maxrecoil / 10);
   let best = null;
   for (const [k, hp] of run.hp) {
     if (hp <= 0) continue;
@@ -477,22 +490,27 @@ function shoot(p) {
   crowd.tracer(new THREE.Vector3(o.x + ray.x * 2, o.z - 0.35 + ray.z * 2, o.y + ray.y * 2), end);
   const t = Math.round(run.ms);
   if (!best) { run.shots.push([t, -1, 0]); crowd.burst(end, 0x8a8f99, 5, 3); if (run.weapon === "sniper") feed("miss", "bad"); return; }
+  if (run.track) { // tracking: the player never dies, a hit scores the speed level
+    run.shots.push([t, 0, 0]); run.hits++;
+    run.score += trackLevel();
+    crowd.burst(end, 0xb3261e, 3, 3); crowd.hurt(best.k, run.ms); hitMarker(false);
+    return;
+  }
   run.shots.push([t, best.k, best.head ? 1 : 0]);
   run.hits++; run.heads += best.head ? 1 : 0;
-  let hp = run.hp.get(best.k);
-  if (run.weapon === "sniper") { run.score += best.head ? P.sniperHead : P.sniperBody; hp = best.head ? 0 : hp - run.w.damage; }
-  else { run.score += P.smgHit; hp -= run.w.damage; }
-  run.hp.set(best.k, Math.max(0, hp));
+  // a headshot kills with both weapons; a body hit takes the weapon's damage
+  const points = run.weapon === "sniper" ? (best.head ? P.sniperHead : P.sniperBody) : (best.head ? P.pistolHead : P.pistolBody);
+  const hp = best.head ? 0 : Math.max(0, run.hp.get(best.k) - run.w.damage);
+  run.score += points;
+  run.hp.set(best.k, hp);
   crowd.burst(end, 0xb3261e, 6, 4);
   if (hp <= 0) {
     run.kills++;
     crowd.kill(best.k, run.ms);
-    walker.sounds.play(best.head && run.weapon === "sniper" ? "misc/headshot" : "player/die1");
-    const pts = (run.weapon === "sniper" ? (best.head ? P.sniperHead : P.sniperBody) : 0) + P.kill;
-    killed(P.kill, best.head && run.weapon === "sniper" ? `HEADSHOT +${pts}` : `+${run.weapon === "sniper" ? pts : P.kill}`, best.head && run.weapon === "sniper" ? "head" : "");
+    walker.sounds.play(best.head ? "misc/headshot" : "player/die1");
+    killed(P.kill, best.head ? `HEADSHOT +${points + P.kill}` : `+${points + P.kill}`, best.head ? "head" : "");
     hitMarker(true);
-  } else { crowd.hurt(best.k, run.ms); hitMarker(false); if (run.weapon === "sniper") walker.sounds.play("player/pain1"); }
-  if (run.scoped) setScope(false); // AC drops the scope after the shot
+  } else { crowd.hurt(best.k, run.ms); hitMarker(false); walker.sounds.play("player/pain1"); }
 }
 
 function throwNade() {
@@ -526,13 +544,20 @@ function bang(n) {
   }
 }
 
-/** One physics step of the weapon: reload, fire, the view rising and settling (physics.cpp smooth pitch, the weapon's own fade). */
+/** Tracking: the speed level now, from 1 - what a hit scores */
+const trackLevel = () => 1 + Math.floor(Math.min(run.ms, RULES.roundMs - 1) / RULES.trackPhaseMs);
+
+/** One physics step of the weapon: fire, the view rising and settling (physics.cpp smooth pitch, the weapon's own fade). */
 function weaponStep(p, ms) {
-  if (run.reloadUntil && run.ms >= run.reloadUntil) { run.ammo = run.w.mag; run.reloadUntil = 0; }
-  if (!trigger || run.reloadUntil || run.ammo === 0) run.burst = 0;
-  const want = run.w.auto ? trigger : click;
-  if (want && !run.reloadUntil && run.ammo > 0 && run.ms - run.lastShot >= run.w.delay && run.ms <= RULES.roundMs) { click = false; shoot(p); }
-  else if (want && !run.w.auto && run.ms - run.lastShot >= run.w.delay) click = false; // a click on an empty or reloading rifle is gone
+  // one shot a click, as AC's pistol and rifle: a click while the weapon is not ready fires when it is, if the button is still held
+  if (run.gun.auto) { // automatic: fires while the button is held
+    click = false;
+    if (!trigger) run.burst = 0;
+    else if (run.ms - run.lastShot >= run.w.delay && run.ms <= RULES.roundMs) shoot(p);
+  } else if (click) {
+    if (run.ms - run.lastShot >= run.w.delay && run.ms <= RULES.roundMs) { click = false; run.burst = 0; shoot(p); }
+    else if (!trigger) click = false;
+  }
   if (p.pitchvel) {
     const fric = 6 / ms * 20, d = p.pitchvel * (ms / 1000) * p.maxspeed;
     p.pitchvel *= (fric - 3) / fric;
@@ -542,7 +567,6 @@ function weaponStep(p, ms) {
     _euler.x = Math.max(-1.55, Math.min(1.55, _euler.x + d * Math.PI / 180));
     walker.camera.quaternion.setFromEuler(_euler);
   }
-  if (run.ammo === 0 && !run.reloadUntil) reload();
 }
 
 walker.onStep = (p, ms) => {
@@ -559,7 +583,7 @@ walker.onStep = (p, ms) => {
   // a target's time is up: it got away
   for (const [k, hp] of run.hp) {
     const t = run.targets[k];
-    if (run.ms >= t.at + RULES.lifeMs) {
+    if (!t.forever && run.ms >= t.at + RULES.lifeMs) {
       if (hp > 0 && t.at + RULES.lifeMs <= RULES.roundMs) { run.escaped++; run.streak = 0; }
       run.hp.delete(k);
       if (hp > 0) crowd.remove(k);
@@ -591,12 +615,9 @@ function hud() {
   $("bar").style.transform = `scaleX(${left / RULES.roundMs})`;
   $("score").lastElementChild.textContent = run.score;
   $("acc").lastElementChild.textContent = run.fired ? `${Math.round(100 * run.hits / run.fired)}%` : "–";
-  $("streak").textContent = run.streak >= 3 ? `${run.streak} in a row` : "";
-  const a = $("ammo");
-  a.classList.toggle("reload", !!run.reloadUntil);
-  a.firstElementChild.textContent = run.reloadUntil ? "RELOADING" : run.ammo;
-  a.children[1].textContent = run.reloadUntil ? "" : ` / ${run.w.mag}`;
-  a.lastElementChild.textContent = run.w.title;
+  $("streak").textContent = run.track ? `speed ${trackLevel()} · ${trackLevel()} a hit` : run.streak >= 3 ? `${run.streak} in a row` : "";
+  $("ammo").lastElementChild.textContent = run.w.title;
+  $("nades").hidden = run.track;
   $("nades").innerHTML = Array.from({ length: RULES.grenades }, (_, i) => `<i class="${i < run.nadesLeft ? "" : "used"}"></i>`).join("") + "<span>&nbsp;G</span>";
   $("rawnote").textContent = walker.locked() ? (walker.rawActive ? "raw mouse input" : "raw mouse input not available in this browser: your system's pointer speed applies") : "";
 }
@@ -622,14 +643,17 @@ async function finishRound() {
     ? `This week you are <b>#${r.rank}</b> &middot; all time <b>#${r.allTimeRank}</b> &middot; your best: <b>${r.best}</b>${r.best === r.score ? " &ndash; a new personal best!" : ""}`
     : "Guest round: not on the board. Say your code in a game on a cubeLadder server to get on it (see Settings &amp; boards).";
   $("resbody").innerHTML = `<div class="kicker">Round over &middot; ${esc(RULES.weapons[r.weapon].title)}</div><div class="big">${r.score}</div><div class="muted">points</div>
-    <div class="stats">
+    <div class="stats">${r.mode === "track" ? `
+      <div><small>On target</small><b>${acc}%</b></div><div><small>Hits</small><b>${r.hits}</b></div>
+      <div><small>Shots</small><b>${r.shots}</b></div><div><small>cm / 360</small><b>${cm360().toFixed(1)}</b></div>` : `
       <div><small>Accuracy</small><b>${acc}%</b></div><div><small>Kills</small><b>${r.kills}</b></div>
-      <div><small>${r.weapon === "sniper" ? "Headshots" : "Hits"}</small><b>${r.weapon === "sniper" ? r.headshots : r.hits}</b></div><div><small>Gibs</small><b>${r.gibs}</b></div>
+      <div><small>Headshots</small><b>${r.headshots}</b></div><div><small>Gibs</small><b>${r.gibs}</b></div>
       <div><small>Got away</small><b>${r.escaped}</b></div><div><small>Shots</small><b>${r.shots}</b></div>
-      <div><small>Reaction</small><b>${r.avg_reaction_ms ? `${r.avg_reaction_ms} ms` : "–"}</b></div><div><small>cm / 360</small><b>${cm360().toFixed(1)}</b></div>
+      <div><small>Reaction</small><b>${r.avg_reaction_ms ? `${r.avg_reaction_ms} ms` : "–"}</b></div><div><small>cm / 360</small><b>${cm360().toFixed(1)}</b></div>`}
     </div><p style="margin:14px 0 0">${place}</p>`;
-  if (r.week) board($("week"), r.week);
-  if (r.allTime) board($("all"), r.allTime);
+  if (r.week) BOARDS[r.mode].week = r.week;
+  if (r.allTime) BOARDS[r.mode].all = r.allTime;
+  showBoards();
 }
 
 function giveUp() {
@@ -665,7 +689,7 @@ $("tomenu").addEventListener("click", () => { $("result").hidden = true; $("menu
 
 showSettings();
 // for tests and the curious
-window.trainer = { viewer, walker, kit, crowd, RULES, get run() { return run; }, get settings() { return S; }, trigger(on) { trigger = on; click = on; }, placeAt };
+window.trainer = { viewer, walker, kit, crowd, RULES, get run() { return run; }, get settings() { return S; }, trigger(on) { trigger = on; click = on; }, scope(on) { setScope(on); }, placeAt };
 </script>
 </body>
 </html>

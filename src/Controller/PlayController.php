@@ -27,6 +27,9 @@ class PlayController extends AppController
         $trainer = new AimTrainer();
         $week = $trainer->board(AimTrainer::weekStart());
         $allTime = $trainer->board(null);
+        // the tracking game has boards of its own
+        $this->set('trackWeek', $trainer->board(AimTrainer::weekStart(), 10, null, 'track'));
+        $this->set('trackAll', $trainer->board(null, 10, null, 'track'));
         $this->viewBuilder()->disableAutoLayout();   // full window, as /run
         // not recognised: a code to say in a game (PlayerLink), kept in a cookie until it matches
         $linkCode = null;
@@ -81,8 +84,9 @@ class PlayController extends AppController
         if (isset($result['error'])) {
             return $this->json($result, 422);
         }
-        $result['week'] = (new AimTrainer())->board(AimTrainer::weekStart());
-        $result['allTime'] = (new AimTrainer())->board(null);
+        $mode = (string)($result['mode'] ?? 'aim');
+        $result['week'] = (new AimTrainer())->board(AimTrainer::weekStart(), 10, null, $mode);
+        $result['allTime'] = (new AimTrainer())->board(null, 10, null, $mode);
 
         return $this->json($result);
     }

@@ -8,21 +8,21 @@ use Cake\Datasource\ConnectionManager;
 use DateTimeImmutable;
 
 /**
- * Aim trainer (/play), 3D since 2026-12-26: ROUND_SECONDS on the lawn of
- * cl_lost's Barracks, in first person with the crosshair in the middle, as in AssaultCube.
+ * Aim trainer (/play), 3D since 2026-12-26: ROUND_SECONDS on cl_aim, a small
+ * shooting range of its own (ac-maps gen_aim.py), in first person with the crosshair in the middle, as in AssaultCube.
  * You stand still and look around; players (AC's models) come up at different
  * distances, some standing, some strafing, each for LIFE_MS. Weapon: the
- * submachine gun or the sniper rifle, with AC's numbers (server.h guns[]:
- * rate, magazine, reload, damage; a sniper headshot kills), and GRENADES
- * grenades. The page is templates/Play/index.php with webroot/map3d/trainer.js.
+ * pistol or the sniper rifle, with AC's numbers (server.h guns[]: rate and
+ * damage), one shot a click; a headshot kills with both (Pola, 2026-12-26:
+ * the pistol too, and no magazine or reload - it is an aim trainer), and
+ * GRENADES grenades. The page is templates/Play/index.php with webroot/map3d/trainer.js.
  *
  * The targets are a fixed timeline (spawnTimes(): the same moments for
  * everyone, faster towards the end); where a target stands and how it moves
  * comes from the round's seed in the page. The page sends every shot as
  * [t ms of game time, target index or -1, head 0/1] and every grenade as
  * [t, [targets it gibbed]]. The server replays the round: a hit counts only on
- * a target that is up and alive, shots keep the weapon's rate, magazine and
- * reload, reactions are human, the game clock fits the server's. The score is
+ * a target that is up and alive, shots keep the weapon's rate, reactions are human, the game clock fits the server's. The score is
  * computed here, never taken from the page.
  *
  * Rounds of the 2D trainer before (40 s and earlier lengths) stay in the
@@ -42,20 +42,30 @@ class AimTrainer
     public const ROUND_SECONDS = 45;
     public const ROUND_MS = self::ROUND_SECONDS * 1000;
     public const COUNTDOWN_MS = 3000;
-    public const MAP = 'cl_lost';
-    /** Weapons, server.h guns[]: ms between shots, magazine, reload ms, damage; 'auto' fires while the button is held */
+    public const MAP = 'cl_aim';
+    /** Weapons, server.h guns[]: ms between shots, damage of a body hit (a headshot kills). Ammunition is endless. */
     public const WEAPONS = [
-        'smg' => ['title' => 'Submachine gun', 'delay' => 80, 'mag' => 30, 'reload' => 1650, 'damage' => 16, 'auto' => true],
-        'sniper' => ['title' => 'Sniper rifle', 'delay' => 1500, 'mag' => 5, 'reload' => 1950, 'damage' => 82, 'auto' => false],
+        'pistol' => ['title' => 'Pistol', 'delay' => 160, 'damage' => 18],
+        'sniper' => ['title' => 'Sniper rifle', 'delay' => 1500, 'damage' => 82],
+        'track' => ['title' => 'Tracking', 'delay' => 80, 'damage' => 0],
     ];
+    /**
+     * Two games with a board each (aim_rounds.weapon tells them apart): 'aim' = the pistol and the rifle on
+     * targets that come and go; 'track' = tracking (KillerRay's idea, 2026-12-26): the submachine gun on
+     * automatic and one player who never dies and never stands still - sidesteps, strafe runs, circles -,
+     * faster every TRACK_PHASE_MS. A hit scores the number of its phase (1, 2 ..): the faster, the more.
+     */
+    public const MODES = ['aim' => ['pistol', 'sniper'], 'track' => ['track']];
+    public const TRACK_PHASE_MS = 5000;
     public const HEALTH = 100;
     /** Targets: the first gaps between two spawns, how much shorter each next gap is, the shortest; how long a target stays */
     public const SPAWN_FIRST_MS = 1150;
     public const SPAWN_STEP_MS = 14;
     public const SPAWN_MIN_MS = 620;
     public const LIFE_MS = 3200;
-    /** Points: a hit with the SMG, a sniper body hit, a sniper headshot, every kill, every STREAK kills without a target getting away */
-    public const POINTS_SMG_HIT = 2;
+    /** Points: a pistol body hit and headshot, a sniper body hit and headshot, every kill, every STREAK kills without a target getting away */
+    public const POINTS_PISTOL_BODY = 4;
+    public const POINTS_PISTOL_HEAD = 20;
     public const POINTS_SNIPER_BODY = 12;
     public const POINTS_SNIPER_HEAD = 30;
     public const POINTS_KILL = 10;
@@ -78,10 +88,10 @@ class AimTrainer
     private const TOKEN_TTL = 900;
 
     /** New round: token + seed (the seed places and moves the targets in the page) */
-    public function start(?string $playerId, string $weapon = 'smg'): array
+    public function start(?string $playerId, string $weapon = 'pistol'): array
     {
         if (!isset(self::WEAPONS[$weapon])) {
-            $weapon = 'smg';
+            $weapon = 'pistol';
         }
         $token = bin2hex(random_bytes(16));
         $seed = random_int(1, 0x7fffffff);
@@ -126,6 +136,9 @@ class AimTrainer
         if (!$w || count($shots) > intdiv(self::ROUND_MS, $w['delay']) + 2 || count($nades) > self::GRENADES) {
             return ['error' => 'This round makes no sense.'];
         }
+        if ($weapon === 'track') {
+            return $nades ? ['error' => 'This round makes no sense.'] : self::replayTrack($shots);
+        }
         // one timeline: shots (0), grenade bangs (1), targets leaving (2); at the same ms a hit comes before the target leaves
         $events = [];
         foreach ($shots as $s) {
@@ -148,7 +161,6 @@ class AimTrainer
         $hp = array_fill(0, $n, self::HEALTH);
         $firstHit = [];
         $score = $streak = $hits = $heads = $kills = $gibs = $escaped = $nShots = 0;
-        $ammo = $w['mag'];
         $last = -100000;
         $prevShotT = -1;
         $kill = function () use (&$score, &$streak, &$kills) {
@@ -190,14 +202,9 @@ class AimTrainer
                 return ['error' => 'This round makes no sense.'];
             }
             $prevShotT = $t;
-            $gap = $t - $last;
-            if ($gap >= $w['reload'] - self::SLACK_MS) {
-                $ammo = $w['mag'];   // time enough for a reload
-            }
-            if ($gap < $w['delay'] - self::SLACK_MS || $ammo <= 0) {
+            if ($t - $last < $w['delay'] - self::SLACK_MS) {
                 return ['error' => 'This weapon does not shoot that fast.'];
             }
-            $ammo--;
             $last = $t;
             $nShots++;
             if ($k === -1) {
@@ -211,11 +218,10 @@ class AimTrainer
             $heads += $head;
             if ($weapon === 'sniper') {
                 $score += $head ? self::POINTS_SNIPER_HEAD : self::POINTS_SNIPER_BODY;
-                $hp[$k] = $head ? 0 : $hp[$k] - $w['damage'];
             } else {
-                $score += self::POINTS_SMG_HIT;
-                $hp[$k] -= $w['damage'];
+                $score += $head ? self::POINTS_PISTOL_HEAD : self::POINTS_PISTOL_BODY;
             }
+            $hp[$k] = $head ? 0 : $hp[$k] - $w['damage'];
             if ($hp[$k] <= 0) {
                 $hp[$k] = 0;
                 $kill();
@@ -224,6 +230,50 @@ class AimTrainer
 
         return ['score' => $score, 'shots' => $nShots, 'hits' => $hits, 'headshots' => $heads, 'kills' => $kills, 'gibs' => $gibs,
             'grenades' => count($nades), 'escaped' => $escaped, 'reactions' => array_values($firstHit)];
+    }
+
+    /**
+     * Tracking: every shot is [t, 0 = on the player or -1, 0]; a hit scores its phase's number.
+     *
+     * @param array $shots
+     */
+    private static function replayTrack(array $shots): array
+    {
+        $delay = self::WEAPONS['track']['delay'];
+        $last = -100000;
+        $score = $hits = 0;
+        foreach ($shots as $s) {
+            if (!is_array($s) || count($s) !== 3) {
+                return ['error' => 'This round makes no sense.'];
+            }
+            [$t, $k] = [(int)$s[0], (int)$s[1]];
+            if ($t < 0 || $t > self::ROUND_MS || ($k !== 0 && $k !== -1)) {
+                return ['error' => 'This round makes no sense.'];
+            }
+            if ($t - $last < $delay - self::SLACK_MS) {
+                return ['error' => 'This weapon does not shoot that fast.'];
+            }
+            $last = $t;
+            if ($k === 0) {
+                $hits++;
+                $score += 1 + intdiv(min($t, self::ROUND_MS - 1), self::TRACK_PHASE_MS);
+            }
+        }
+
+        return ['score' => $score, 'shots' => count($shots), 'hits' => $hits, 'headshots' => 0, 'kills' => 0, 'gibs' => 0,
+            'grenades' => 0, 'escaped' => 0, 'reactions' => []];
+    }
+
+    /** The game a weapon belongs to: 'aim' or 'track' */
+    public static function modeOf(string $weapon): string
+    {
+        return in_array($weapon, self::MODES['track'], true) ? 'track' : 'aim';
+    }
+
+    /** SQL: the rounds of one game (older rounds with a weapon no game has any more match neither) */
+    private static function modeSql(string $mode, string $alias = 'r.'): string
+    {
+        return $alias . "weapon IN ('" . implode("', '", self::MODES[$mode] ?? self::MODES['aim']) . "')";
     }
 
     /**
@@ -272,15 +322,16 @@ class AimTrainer
              isset($setup['raw']) ? (int)(bool)$setup['raw'] : null,
              $round['id']]);
 
-        $out = $r + ['avg_reaction_ms' => $avg, 'weapon' => (string)$round['weapon'], 'player' => $round['player_id'] !== null];
+        $mode = self::modeOf((string)$round['weapon']);
+        $out = $r + ['avg_reaction_ms' => $avg, 'weapon' => (string)$round['weapon'], 'mode' => $mode, 'player' => $round['player_id'] !== null];
         if ($round['player_id'] !== null) {
-            $out['rank'] = $this->rank($round['player_id'], self::weekStart());
-            $out['allTimeRank'] = $this->rank($round['player_id'], '1970-01-01');
+            $out['rank'] = $this->rank($round['player_id'], self::weekStart(), $mode);
+            $out['allTimeRank'] = $this->rank($round['player_id'], '1970-01-01', $mode);
             $out['best'] = (int)$conn->execute(
-                'SELECT MAX(score) FROM aim_rounds WHERE player_id = ? AND seconds = ? AND finished_at IS NOT NULL',
+                'SELECT MAX(score) FROM aim_rounds WHERE player_id = ? AND seconds = ? AND finished_at IS NOT NULL AND ' . self::modeSql($mode, ''),
                 [$round['player_id'], self::ROUND_SECONDS])->fetchColumn(0);
-            // a new personal best may change the Hall of Fame list (cached with the rankings)
-            if ($out['best'] === $r['score']) {
+            // a new personal best may change the Hall of Fame list (cached with the rankings; the list is the aim game's)
+            if ($mode === 'aim' && $out['best'] === $r['score']) {
                 Cache::delete('hall_of_fame', 'rankings');
             }
         }
@@ -325,12 +376,12 @@ class AimTrainer
     }
 
     /**
-     * Top players since a date (until a date): each player's best round with
+     * Top players of one game ('aim' or 'track') since a date (until a date): each player's best round with
      * its accuracy. The earlier of two equal scores ranks first.
      *
      * @return list<array{player_id:string, name:string, country:?string, picture:?string, score:int, accuracy:int, headshots:int, gibs:int, avg_reaction_ms:?int, finished_at:string}>
      */
-    public function board(?string $since, int $limit = 10, ?string $until = null): array
+    public function board(?string $since, int $limit = 10, ?string $until = null, string $mode = 'aim'): array
     {
         $rows = ConnectionManager::get('default')->execute("
             SELECT player_id, name, country, picture, score, shots, hits, headshots, gibs, avg_reaction_ms, weapon, finished_at FROM (
@@ -339,6 +390,7 @@ class AimTrainer
                        r.finished_at
                 FROM aim_rounds r INNER JOIN players p ON p.id = r.player_id
                 WHERE r.finished_at IS NOT NULL AND r.finished_at >= ? AND r.finished_at <= ? AND r.seconds = ? AND p.track = 1 AND p.cheater = 0
+                  AND " . self::modeSql($mode) . "
             ) best WHERE rn = 1
             ORDER BY score DESC, finished_at ASC LIMIT " . (int)$limit,
             [$since ?? '1970-01-01', $until ?? '9999-12-31', self::ROUND_SECONDS])->fetchAll('assoc');
@@ -376,7 +428,7 @@ class AimTrainer
             'tagIcon' => 'play',
             'icon' => 'crosshairs',
             'title' => 'Aim trainer',
-            'subtitle' => sprintf('%d seconds in 3D on %s  ·  SMG or sniper  ·  %d grenades  ·  your AssaultCube sensitivity',
+            'subtitle' => sprintf('%d seconds in 3D on %s  ·  pistol or sniper  ·  %d grenades  ·  your AssaultCube sensitivity',
                 self::ROUND_SECONDS, self::MAP, self::GRENADES),
             'headline' => $week
                 ? sprintf('This week: %s leads with %s points  ·  can you beat it?', $week[0]['name'], number_format($week[0]['score']))
@@ -396,12 +448,13 @@ class AimTrainer
     {
         $conn = ConnectionManager::get('default');
         $best = $conn->execute('SELECT score, finished_at FROM aim_rounds WHERE player_id = ? AND seconds = ? AND finished_at IS NOT NULL
+            AND ' . self::modeSql('aim', '') . '
             ORDER BY score DESC, finished_at ASC LIMIT 1', [$playerId, self::ROUND_SECONDS])->fetch('assoc');
         if (!$best) {
             return null;
         }
         $players = (int)$conn->execute('SELECT COUNT(DISTINCT r.player_id) FROM aim_rounds r INNER JOIN players p ON p.id = r.player_id
-            WHERE r.finished_at IS NOT NULL AND r.seconds = ? AND p.track = 1 AND p.cheater = 0', [self::ROUND_SECONDS])->fetchColumn(0);
+            WHERE r.finished_at IS NOT NULL AND r.seconds = ? AND p.track = 1 AND p.cheater = 0 AND ' . self::modeSql('aim'), [self::ROUND_SECONDS])->fetchColumn(0);
 
         return [
             'title' => 'Aim Trainer',
@@ -416,15 +469,15 @@ class AimTrainer
     }
 
     /** A player's place by best score since a date (1 = best) */
-    private function rank(string $playerId, string $since): int
+    private function rank(string $playerId, string $since, string $mode = 'aim'): int
     {
         $conn = ConnectionManager::get('default');
-        $mine = (int)$conn->execute('SELECT MAX(score) FROM aim_rounds WHERE player_id = ? AND seconds = ? AND finished_at >= ?',
+        $mine = (int)$conn->execute('SELECT MAX(score) FROM aim_rounds WHERE player_id = ? AND seconds = ? AND finished_at >= ? AND ' . self::modeSql($mode, ''),
             [$playerId, self::ROUND_SECONDS, $since])->fetchColumn(0);
 
         return 1 + (int)$conn->execute(
             'SELECT COUNT(*) FROM (SELECT r.player_id FROM aim_rounds r INNER JOIN players p ON p.id = r.player_id
-              WHERE r.finished_at >= ? AND r.seconds = ? AND p.track = 1 AND p.cheater = 0 AND r.player_id <> ?
+              WHERE r.finished_at >= ? AND r.seconds = ? AND p.track = 1 AND p.cheater = 0 AND r.player_id <> ? AND ' . self::modeSql($mode) . '
               GROUP BY r.player_id HAVING MAX(r.score) > ?) better', [$since, self::ROUND_SECONDS, $playerId, $mine])->fetchColumn(0);
     }
 

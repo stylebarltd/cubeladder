@@ -8,6 +8,19 @@ return [
     'Changelog' => [
         [
             'date' => '2026-12-26',
+            'title' => 'Aim trainer: pistol, a tracking game and its own range',
+            'link' => '/play',
+            'items' => [
+                '**Tracking, a second game** (thanks KillerRay for the idea): the submachine gun on automatic and one player who never dies and never stands still - sidesteps, strafe runs, circles. Stay on them. It gets faster every 5 seconds, and every hit scores the speed level, 1 to 9. Tracking has its own weekly and all-time board.',
+                '**The pistol replaces the submachine gun in the aim game**: one shot a click. A headshot now kills with the pistol too, not only with the sniper rifle.',
+                '**No more reloading.** Both games have endless ammunition: it is an aim trainer.',
+                '**The scope works as in AssaultCube**: hold the right mouse button to scope, let go to unscope. With the pistol the right button throws a grenade, as in the game.',
+                '**A range of its own.** The trainer moved from cl_lost to a small walled range, cl_aim, with stripes on the floor every 10 cubes. It loads at once.',
+                'The rules changed, so the boards start again: rounds played with the submachine gun in the first hours are off them.',
+            ],
+        ],
+        [
+            'date' => '2026-12-26',
             'title' => 'Accuracy is now called damage rate',
             'link' => '/about',
             'items' => [
