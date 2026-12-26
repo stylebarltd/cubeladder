@@ -8,6 +8,15 @@ return [
     'Changelog' => [
         [
             'date' => '2026-12-26',
+            'title' => 'cubeLadder has a YouTube channel',
+            'link' => '/',
+            'items' => [
+                '**Our films and clips moved to youtube.com/@cubeladder**: The Three Kings, Tiebreak, the short clips, and every new film first.',
+                'The front page links to the channel and does not load the clips itself any more, so it opens faster.',
+            ],
+        ],
+        [
+            'date' => '2026-12-26',
             'title' => 'Hall of Fame: flag records need a map of normal size',
             'link' => '/players/hall_of_fame/flags',
             'items' => [
