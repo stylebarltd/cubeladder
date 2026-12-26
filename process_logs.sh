@@ -24,6 +24,11 @@ fi
 declare -A SERVERS
 SERVERS["chobbz"]="${CHOBBZ_SSH}|${CHOBBZ_SSH_KEY}|/serverlogs"
 SERVERS["acka"]="${ACKA_SSH}|${ACKA_SSH_KEY}|/home/AssaultCube_v1.3/logs"
+# FROZEN CUBE (Kayque): one host per server, one key for both; skipped while not in .env.local
+if [[ -n "${FROZEN_SSH_KEY:-}" ]]; then
+    SERVERS["frozen-ny"]="${FROZEN_NY_SSH}|${FROZEN_SSH_KEY}|/logs/public"
+    SERVERS["frozen-sp"]="${FROZEN_SP_SSH}|${FROZEN_SSH_KEY}|/logs/public"
+fi
 
 
 declare -A LOG_PATTERNS=(
@@ -34,6 +39,9 @@ declare -A LOG_PATTERNS=(
 # Chobbz instances
     ["chobbz-banana"]="local#1111"
     ["chobbz-potato"]="local#2222"
+# FROZEN CUBE
+    ["frozen-ny"]="local#28763"
+    ["frozen-sp"]="local#28763"
 )
 
 for server_key in "${!SERVERS[@]}"; do

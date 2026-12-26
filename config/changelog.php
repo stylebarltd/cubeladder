@@ -8,6 +8,14 @@ return [
     'Changelog' => [
         [
             'date' => '2026-12-26',
+            'title' => 'New servers on the ladder: FROZEN CUBE New York and São Paulo',
+            'link' => '/live',
+            'items' => [
+                'Games on the two public FROZEN CUBE servers, New York and São Paulo, count for the ladder from today on. Both are on the Live page too.',
+            ],
+        ],
+        [
+            'date' => '2026-12-26',
             'title' => 'Aim trainer: pistol, a tracking game and its own range',
             'link' => '/play',
             'items' => [
