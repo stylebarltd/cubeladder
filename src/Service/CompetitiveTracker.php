@@ -30,7 +30,8 @@ use Cake\Utility\Text;
  * (a sub does not repair that) makes the game count for nobody; a short
  * disconnect with a rejoin is not leaving, also under another name: names of
  * one player (CompetitiveIdentity) in one team that followed each other are
- * one player of the game (joinRenames). Match mode
+ * one player of the game (joinRenames), and the numbers from before a rejoin
+ * under the same name are kept (update()). Match mode
  * doesn't matter for counting; it only hides damage / accuracy, which are
  * kept when the server shows them (null otherwise).
  *
@@ -289,11 +290,23 @@ class CompetitiveTracker
                 $pl['mins'][$min] = 1;
             }
             $pl['ip3'] = $p['ip3'] ?? $pl['ip3'];
-            $pl['last'] = ['team' => $team, 'flags' => (int)$p['flags'], 'frags' => (int)$p['frags'],
+            $row = ['team' => $team, 'flags' => (int)$p['flags'], 'frags' => (int)$p['frags'],
                 'deaths' => (int)$p['deaths'], 'tk' => (int)$p['teamkills'],
                 // match mode sends 0 for both: unknown, not a miss
                 'dmg' => (int)($p['shotdamage'] ?? 0) > 0 ? (int)$p['damage'] : null,
                 'shot' => (int)($p['shotdamage'] ?? 0) > 0 ? (int)$p['shotdamage'] : null];
+            // back after a disconnect under the same name: the server starts the player at 0 again and
+            // keeps the numbers from before in a "DISC" line of its scoreboard, where they still count
+            // for the team. Deaths and flags never go down otherwise, so a drop is such a restart and
+            // the numbers from before are kept (ac_gothic 2026-12-25: 10:6 was saved as 5:6).
+            $raw = $pl['raw'] ?? $pl['last'] ?? null;
+            if ($raw !== null && $raw['team'] !== $team) {
+                unset($pl['before']);
+            } elseif ($raw !== null && ($row['deaths'] < $raw['deaths'] || $row['flags'] < $raw['flags'])) {
+                $pl['before'] = $this->addRows($pl['before'] ?? null, $raw);
+            }
+            $pl['raw'] = $row;
+            $pl['last'] = $this->addRows($pl['before'] ?? null, $row);
             $game['players'][$name] = $pl;
             $rows[$name] = $pl['last'];
         }
@@ -305,6 +318,25 @@ class CompetitiveTracker
         if ($min === 0 && $game['first_min'] > 0) {
             $game['final'] = $rows;
         }
+    }
+
+    /**
+     * A player's numbers from before a reconnect plus the ones since (see update()).
+     * Damage stays unknown (null) when one of the two is.
+     */
+    private function addRows(?array $before, array $row): array
+    {
+        if ($before === null) {
+            return $row;
+        }
+        foreach (['flags', 'frags', 'deaths', 'tk'] as $k) {
+            $row[$k] += $before[$k];
+        }
+        foreach (['dmg', 'shot'] as $k) {
+            $row[$k] = $row[$k] === null || $before[$k] === null ? null : $row[$k] + $before[$k];
+        }
+
+        return $row;
     }
 
     /**
