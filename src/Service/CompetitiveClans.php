@@ -150,10 +150,16 @@ class CompetitiveClans
                 $what = in_array($g['mode'], ['ctf', 'htf', 'tktf'], true) ? 'flags' : 'frags';
                 $winner = $g['winner'] ? ($side[$g['winner']] ?? null) : null;
                 $score = ['CLA' => (int)($sc['CLA'][$what] ?? 0), 'RVSF' => (int)($sc['RVSF'][$what] ?? 0)];
+                // For the clans a level score is a tie: 5:5 flags is 5:5, whoever has more frags (Pola, 2026-12-24).
+                // The Inter Games' own result (frags decide level flags, comp_games.winner, the Elo) is not touched.
+                $tie = $score['CLA'] === $score['RVSF'];
+                if ($tie) {
+                    $winner = null;
+                }
                 // The clan record takes every full-length clan match (MIN_MINUTES, above) as it ended, also when
                 // the players' ratings do not count it: no final scoreboard seen (whatever the lead: HrC - O*
                 // 7:6 of 30 Nov 2026 counts) or a player left (Pola, 2026-12-24)
-                $clanCounted = !$g['counted'] && $winner !== null
+                $clanCounted = !$g['counted'] && ($winner !== null || $tie)
                     && (str_starts_with((string)$g['reason'], 'ended early') || str_starts_with((string)$g['reason'], 'a player left')
                         || $g['reason'] === CompetitiveTracker::UNSEEN_REASON);
                 foreach (['CLA' => 'RVSF', 'RVSF' => 'CLA'] as $team => $other) {
@@ -170,6 +176,7 @@ class CompetitiveClans
                     'game' => $g,
                     'clans' => $side,
                     'winner' => $winner,
+                    'tie' => $tie,
                     'score' => $score,
                     // in the clan record although the game does not count for the players' ratings
                     'clan_counted' => $clanCounted,
@@ -183,10 +190,11 @@ class CompetitiveClans
                 ];
             }
         }
-        // only the clans that played a clan match; most wins first, then fewest losses
+        // only the clans that played a clan match
         $clans = array_filter($clans, fn($c) => $c['matches'] > 0);
-        uasort($clans, fn($a, $b) => [$b['matches'] > 0, $b['wins'], $a['losses'], $b['matches']]
-            <=> [$a['matches'] > 0, $a['wins'], $b['losses'], $a['matches']]);
+        // most clan matches played first; then more wins, fewer losses
+        uasort($clans, fn($a, $b) => [$b['matches'], $b['wins'], $a['losses']]
+            <=> [$a['matches'], $a['wins'], $b['losses']]);
 
         return ['clans' => $clans, 'matches' => $matches];
     }

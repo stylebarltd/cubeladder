@@ -44,13 +44,20 @@ $banner = $matches ? $this->Layout->mapImage((string)$matches[0]['game']['map'])
             $counted = $c['wins'] + $c['losses'] + $c['draws']; ?>
             <article id="<?= h(\App\Service\CompetitiveClans::anchor($c['tag'])) ?>" class="flex scroll-mt-20 flex-col gap-4 rounded-xl border border-white/10 border-t-[3px] <?= $counted ? 'border-t-amber-400' : 'border-t-zinc-600' ?> bg-black/50 p-5">
                 <div class="flex items-end justify-between gap-4">
-                    <h2 class="text-4xl font-extrabold leading-none tracking-tight"><?= h($c['tag']) ?></h2>
+                    <?php // a clan's logo: webroot/img/clans/<anchor>.jpg, if there is one
+                    $logo = 'img/clans/' . \App\Service\CompetitiveClans::anchor($c['tag']) . '.jpg'; ?>
+                    <div class="flex min-w-0 items-center gap-3">
+                        <?php if (is_file(WWW_ROOT . $logo)): ?>
+                            <img src="<?= $this->Url->webroot($logo) ?>" alt="<?= h($c['tag']) ?> logo" width="64" height="64" loading="lazy" class="h-16 w-16 shrink-0 rounded-lg border border-white/10 object-cover">
+                        <?php endif; ?>
+                        <h2 class="text-4xl font-extrabold leading-none tracking-tight"><?= h($c['tag']) ?></h2>
+                    </div>
                     <?php if ($counted): ?>
                         <div class="text-right">
                             <div class="text-2xl font-extrabold leading-none tabular-nums">
-                                <span class="text-green-400"><?= $c['wins'] ?></span><span class="text-zinc-500"> &ndash; </span><span class="text-red-400"><?= $c['losses'] ?></span><?php if ($c['draws']): ?><span class="text-zinc-500"> &ndash; </span><span class="text-zinc-300"><?= $c['draws'] ?></span><?php endif; ?>
+                                <span class="text-green-400"><?= $c['wins'] ?></span><span class="text-zinc-500"> &ndash; </span><span class="text-red-400"><?= $c['losses'] ?></span><span class="text-zinc-500"> &ndash; </span><span class="text-zinc-300"><?= $c['draws'] ?></span>
                             </div>
-                            <div class="mt-1 text-[11px] uppercase tracking-widest text-zinc-400">won &ndash; lost<?= $c['draws'] ? ' &ndash; drawn' : '' ?></div>
+                            <div class="mt-1 text-[11px] uppercase tracking-widest text-zinc-400">won &ndash; lost &ndash; tied</div>
                             <?php // wins per loss, like a k/d ratio (no loss: the wins)
                             $wl = $c['losses'] > 0 ? $c['wins'] / $c['losses'] : (float)$c['wins']; ?>
                             <div class="mt-2 text-sm tabular-nums" title="Wins per loss"><span class="font-extrabold <?= $wl >= 1.5 ? 'text-green-400' : ($wl >= 1 ? 'text-blue-300' : 'text-red-400') ?>"><?= number_format($wl, 2) ?></span> <span class="text-[11px] uppercase tracking-widest text-zinc-400">W/L ratio</span></div>
@@ -64,8 +71,8 @@ $banner = $matches ? $this->Layout->mapImage((string)$matches[0]['game']['map'])
                                 <span class="whitespace-nowrap text-zinc-400">against <a href="#<?= h(\App\Service\CompetitiveClans::anchor((string)$opp)) ?>" class="font-bold text-white hover:text-blue-300"><?= h((string)$opp) ?></a></span>
                                 <span class="whitespace-nowrap">
                                     <span class="font-bold text-green-400"><?= $v['wins'] ?></span> won
-                                    <span class="px-1 text-zinc-600">&middot;</span><span class="font-bold text-red-400"><?= $v['losses'] ?></span> lost<?php if ($v['draws']): ?>
-                                    <span class="px-1 text-zinc-600">&middot;</span><span class="font-bold text-zinc-300"><?= $v['draws'] ?></span> drawn<?php endif; ?>
+                                    <span class="px-1 text-zinc-600">&middot;</span><span class="font-bold text-red-400"><?= $v['losses'] ?></span> lost
+                                    <span class="px-1 text-zinc-600">&middot;</span><span class="font-bold text-zinc-300"><?= $v['draws'] ?></span> tied
                                 </span>
                             </li>
                         <?php endforeach; ?>
@@ -114,7 +121,7 @@ $banner = $matches ? $this->Layout->mapImage((string)$matches[0]['game']['map'])
                                         <div class="flex items-center justify-between gap-2 px-3.5 py-2.5 <?= $teamStyle[$team] ?>">
                                             <span class="flex min-w-0 items-center gap-2">
                                                 <a href="#<?= h(\App\Service\CompetitiveClans::anchor($m['clans'][$team])) ?>" class="truncate text-xl font-extrabold tracking-wide text-white hover:underline"><?= h($m['clans'][$team]) ?></a>
-                                                <?php if ($won): ?><span class="rounded bg-yellow-400/25 px-1.5 py-0.5 text-[11px] font-bold text-yellow-300">🏆 wins</span><?php endif; ?>
+                                                <?php if ($won): ?><span class="rounded bg-yellow-400/25 px-1.5 py-0.5 text-[11px] font-bold text-yellow-300">🏆 wins</span><?php endif; ?><?php if (!empty($m['tie']) && ($g['counted'] || !empty($m['clan_counted']))): ?><span class="rounded bg-white/15 px-1.5 py-0.5 text-[11px] font-bold text-zinc-200">tie</span><?php endif; ?>
                                             </span>
                                             <span class="text-3xl font-extrabold leading-none tabular-nums text-white"><?= $m['score'][$team] ?></span>
                                         </div>
