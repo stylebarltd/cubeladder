@@ -41,6 +41,9 @@ export class Walker {
     this.error = "";
     this.drag = false;               // look by dragging when pointer lock is refused
     this.frozen = false;             // countdown: look around, but no moving or jumping
+    this.fov = FOV;                  // horizontal field of view (the aim trainer lets the player set it, and zooms with the scope)
+    this.rawMouse = false;           // ask the browser for unaccelerated mouse counts (the aim trainer: AC's sensitivity only fits those)
+    this.rawActive = false;          // ... and whether the browser gave them
     this.acc = 0;                    // ms of physics not yet simulated
     this.prev = { x: 0, y: 0, z: 0 }; // eye before the last physics step, for smooth rendering
 
@@ -99,8 +102,17 @@ export class Walker {
       this.pending = null;
       if (!this.active || this.locked()) return;
       try {
-        const p = this.viewer.canvas.requestPointerLock();
-        if (p && p.catch) p.catch((err) => this.lockFailed(`${err?.name ?? "error"}: ${err?.message ?? err}`));
+        const plain = () => {
+          this.rawActive = false;
+          const q = this.viewer.canvas.requestPointerLock();
+          if (q && q.catch) q.catch((err) => this.lockFailed(`${err?.name ?? "error"}: ${err?.message ?? err}`));
+        };
+        if (this.rawMouse) {
+          // raw counts where the browser has them (Chromium); otherwise the normal lock with the system's pointer speed
+          const p = this.viewer.canvas.requestPointerLock({ unadjustedMovement: true });
+          if (p && p.then) p.then(() => { this.rawActive = true; this.onChange(this.state()); }, (err) => (err?.name === "NotSupportedError" ? plain() : this.lockFailed(`${err?.name ?? "error"}: ${err?.message ?? err}`)));
+          else this.rawActive = false; // an old browser: no promise, no option
+        } else plain();
       } catch (err) { this.lockFailed(`${err?.name ?? "error"}: ${err?.message ?? err}`); }
       this.onChange(this.state());
     };
@@ -187,10 +199,18 @@ export class Walker {
 
   resume() { if (this.active) this.requestLock(); }
 
+  /**
+   * Mouse look as AssaultCube does it (physics.cpp mousemove): the view turns sensitivity / (33 * sensitivityscale)
+   * degrees per mouse count. PointerLockControls turns 0.002 * pointerSpeed radians per count.
+   */
+  setSensitivity(sensitivity, scale = 1) {
+    this.controls.pointerSpeed = THREE.MathUtils.degToRad(sensitivity / (33 * scale)) / 0.002;
+  }
+
   /** AC's fov is horizontal; three.js wants the vertical angle. */
   applyFov() {
     const c = this.camera;
-    const v = 2 * Math.atan(Math.tan(THREE.MathUtils.degToRad(FOV / 2)) / c.aspect);
+    const v = 2 * Math.atan(Math.tan(THREE.MathUtils.degToRad(this.fov / 2)) / c.aspect);
     c.fov = THREE.MathUtils.radToDeg(v);
     c.updateProjectionMatrix();
   }

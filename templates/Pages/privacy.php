@@ -98,7 +98,7 @@ $td = 'border-b border-white/10 py-2 pr-4 align-top';
         <ul class="mt-2 list-disc pl-6 space-y-1">
             <li><span class="font-mono">privacyNotice</span>: you closed the privacy notice.</li>
             <li><span class="font-mono">external.discord</span>, <span class="font-mono">external.osm</span>: you chose to always load the Discord widget or the map background.</li>
-            <li><span class="font-mono">aimSound</span>: sound on or off in the aim trainer.</li>
+            <li><span class="font-mono">aim.settings</span>: your aim trainer settings (weapon, AC sensitivity, mouse DPI, field of view, crosshair).</li>
         </ul>
         <p class="mt-3">To undo them, clear this site's data in your browser.</p>
 

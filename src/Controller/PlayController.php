@@ -5,14 +5,13 @@ namespace App\Controller;
 
 use App\Service\AimTrainer;
 use App\Service\PlayerLink;
-use App\View\Helper\LayoutHelper;
 use Cake\Event\EventInterface;
 use Cake\Http\Cookie\Cookie;
 use Cake\Http\Cookie\SameSiteEnum;
 
 /**
- * Aim trainer: /play (the game and the boards), /play/start and
- * /play/finish (JSON, one round each; see AimTrainer).
+ * Aim trainer: /play (the 3D game and the boards, its own full-window page),
+ * /play/start and /play/finish (JSON, one round each; see AimTrainer).
  */
 class PlayController extends AppController
 {
@@ -28,10 +27,7 @@ class PlayController extends AppController
         $trainer = new AimTrainer();
         $week = $trainer->board(AimTrainer::weekStart());
         $allTime = $trainer->board(null);
-        // map screenshots as backgrounds, a different one per round
-        $files = array_map('basename', glob(WWW_ROOT . 'img/maps/*.jpg') ?: []);
-        shuffle($files);
-        $maps = array_map(fn($f) => ['name' => basename($f, '.jpg'), 'url' => LayoutHelper::mapUrl($f)], array_slice($files, 0, 12));
+        $this->viewBuilder()->disableAutoLayout();   // full window, as /run
         // not recognised: a code to say in a game (PlayerLink), kept in a cookie until it matches
         $linkCode = null;
         if (!$this->request->getAttribute('identity')) {
@@ -44,7 +40,7 @@ class PlayController extends AppController
                     ->withSecure($this->request->is('https'))->withHttpOnly(true)->withSameSite(SameSiteEnum::LAX));
             }
         }
-        $this->set(compact('week', 'allTime', 'maps', 'linkCode'));
+        $this->set(compact('week', 'allTime', 'linkCode'));
     }
 
     /**
@@ -67,7 +63,7 @@ class PlayController extends AppController
     public function start()
     {
         $this->request->allowMethod(['post']);
-        $data = (new AimTrainer())->start($this->request->getAttribute('identity')?->id);
+        $data = (new AimTrainer())->start($this->request->getAttribute('identity')?->id, (string)$this->request->getData('weapon'));
 
         return $this->json($data);
     }
@@ -78,14 +74,15 @@ class PlayController extends AppController
         $body = (array)$this->request->getData();
         $result = (new AimTrainer())->finish(
             (string)($body['token'] ?? ''),
-            (string)($body['events'] ?? ''),
-            is_array($body['reactions'] ?? null) ? $body['reactions'] : [],
+            is_array($body['shots'] ?? null) ? $body['shots'] : [],
+            is_array($body['nades'] ?? null) ? $body['nades'] : [],
             is_array($body['setup'] ?? null) ? $body['setup'] : [],
         );
         if (isset($result['error'])) {
             return $this->json($result, 422);
         }
         $result['week'] = (new AimTrainer())->board(AimTrainer::weekStart());
+        $result['allTime'] = (new AimTrainer())->board(null);
 
         return $this->json($result);
     }

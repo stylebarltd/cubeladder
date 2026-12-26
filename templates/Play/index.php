@@ -1,835 +1,671 @@
 <?php
 /**
- * Aim trainer: 40-second rounds on a map screenshot, the weekly and the
- * all-time board. Rules and checks: App\Service\AimTrainer (the page only
- * reports the round as events; the server scores it).
+ * Aim trainer (/play), 3D since 2026-12-26: first person on cl_lost's Barracks lawn with the
+ * map viewer's game kit (webroot/map3d: walk.js, game.js, aim3d.js hit tests,
+ * trainer.js targets). Full window, no site layout, as /run. The crosshair
+ * stays in the middle and the mouse turns the view with AssaultCube's own
+ * sensitivity (the player types their AC sensitivity and mouse DPI). Rules,
+ * numbers and checks: App\Service\AimTrainer - the page reports every shot
+ * and grenade, the server replays and scores the round.
  *
  * @var \App\View\AppView $this
  * @var array $week
  * @var array $allTime
- * @var array $maps [{name, url}]
+ * @var string|null $linkCode
  * @var \App\Model\Entity\Player|null $authPlayer
  */
 use App\Service\AimTrainer;
 
-$this->assign('title', 'Aim trainer');
-// Link preview: the aim trainer's card (PreviewsController::play), a new
-// picture URL when the board or the week's map changes
+$csrf = (string)$this->request->getAttribute('csrfToken');
 $ogSite = rtrim((string)\Cake\Core\Configure::read('Ladder.discord.site') ?: 'https://cubeladder.ovh', '/');
-$ogText = sprintf('%d seconds of targets on AssaultCube maps, %d grenades, a weekly and an all-time board. Waiting for a server to fill up? Warm up your aim.',
-    AimTrainer::ROUND_SECONDS, AimTrainer::GRENADES);
-$this->start('meta'); ?>
-    <meta property="og:type" content="website">
-    <meta property="og:site_name" content="cubeLadder">
-    <meta property="og:title" content="Aim trainer · cubeLadder">
-    <meta property="og:description" content="<?= h($ogText) ?>">
-    <meta property="og:url" content="<?= h($ogSite . '/play') ?>">
-    <meta property="og:image" content="<?= h($ogSite . '/previews/play?v=' . substr(md5((string)json_encode((new AimTrainer())->card())), 0, 8)) ?>">
-    <meta property="og:image:width" content="<?= \App\Service\HallOfFameImage::WIDTH ?>">
-    <meta property="og:image:height" content="<?= \App\Service\HallOfFameImage::HEIGHT ?>">
-    <meta name="twitter:card" content="summary_large_image">
-    <meta name="description" content="<?= h($ogText) ?>">
-<?php $this->end(); ?>
+$ogText = sprintf('%d seconds in 3D on %s with the submachine gun or the sniper rifle and %d grenades - with your AssaultCube sensitivity. A weekly and an all-time board.',
+    AimTrainer::ROUND_SECONDS, AimTrainer::MAP, AimTrainer::GRENADES);
+$rules = [
+    'roundMs' => AimTrainer::ROUND_MS, 'countdownMs' => AimTrainer::COUNTDOWN_MS, 'map' => AimTrainer::MAP,
+    'weapons' => AimTrainer::WEAPONS, 'health' => AimTrainer::HEALTH,
+    'spawnFirstMs' => AimTrainer::SPAWN_FIRST_MS, 'spawnStepMs' => AimTrainer::SPAWN_STEP_MS, 'spawnMinMs' => AimTrainer::SPAWN_MIN_MS,
+    'lifeMs' => AimTrainer::LIFE_MS, 'grenades' => AimTrainer::GRENADES, 'fuseMs' => AimTrainer::NADE_FUSE_MS,
+    'points' => ['smgHit' => AimTrainer::POINTS_SMG_HIT, 'sniperBody' => AimTrainer::POINTS_SNIPER_BODY, 'sniperHead' => AimTrainer::POINTS_SNIPER_HEAD,
+        'kill' => AimTrainer::POINTS_KILL, 'streak' => AimTrainer::POINTS_STREAK, 'every' => AimTrainer::STREAK,
+        'gib' => AimTrainer::POINTS_GIB, 'multiGib' => AimTrainer::POINTS_MULTI_GIB],
+];
+?><!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="csrfToken" content="<?= h($csrf) ?>">
+<title>Aim trainer · cubeLadder</title>
+<meta name="description" content="<?= h($ogText) ?>">
+<meta property="og:type" content="website">
+<meta property="og:site_name" content="cubeLadder">
+<meta property="og:title" content="Aim trainer · cubeLadder">
+<meta property="og:description" content="<?= h($ogText) ?>">
+<meta property="og:url" content="<?= h($ogSite . '/play') ?>">
+<meta property="og:image" content="<?= h($ogSite . '/previews/play?v=' . substr(md5((string)json_encode((new AimTrainer())->card())), 0, 8)) ?>">
+<meta property="og:image:width" content="<?= \App\Service\HallOfFameImage::WIDTH ?>">
+<meta property="og:image:height" content="<?= \App\Service\HallOfFameImage::HEIGHT ?>">
+<meta name="twitter:card" content="summary_large_image">
+<link rel="icon" href="/favicon.ico">
 <style>
-.at-wrap { position: relative; border-radius: .75rem; overflow: hidden; outline: 1px solid rgb(255 255 255 / .15); background: #0b0b0d;
-  width: <?= AimTrainer::WIDTH ?>px; height: <?= AimTrainer::HEIGHT ?>px; }
-.at-wrap canvas { display: block; width: <?= AimTrainer::WIDTH ?>px; height: <?= AimTrainer::HEIGHT ?>px; touch-action: none; cursor: none; }
-.at-overlay { position: absolute; inset: 0; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: .6rem;
-  text-align: center; padding: 1.5rem; background: rgb(0 0 0 / .62); backdrop-filter: blur(2px); }
-.at-overlay[hidden] { display: none; }
-.at-overlay h2 { font-size: 2rem; font-weight: 800; color: #fff; letter-spacing: .03em; }
-.at-overlay p { color: rgb(212 212 216); font-size: .9rem; max-width: 34rem; }
-.at-btn { margin-top: .4rem; padding: .7rem 1.6rem; border-radius: .5rem; font-weight: 800; font-size: 1rem; letter-spacing: .05em;
-  background: linear-gradient(90deg, #b91c1c, #1d4ed8); color: #fff; border: 1px solid rgb(255 255 255 / .25); cursor: pointer; }
-.at-btn:hover { filter: brightness(1.15); }
-.at-btn:disabled { opacity: .6; cursor: wait; }
-.at-nade { position: absolute; right: .8rem; bottom: .8rem; width: 3.4rem; height: 3.4rem; border-radius: 999px; display: none;
-  align-items: center; justify-content: center; background: rgb(0 0 0 / .55); border: 2px solid rgb(255 255 255 / .35); cursor: pointer; }
-.at-nade img { width: 1.9rem; height: 1.9rem; }
-.at-nade.armed { border-color: #f97316; background: rgb(249 115 22 / .45); }
-.at-nade span { position: absolute; top: -.35rem; right: -.35rem; background: #f97316; color: #000; font-weight: 800; font-size: .7rem;
-  border-radius: 999px; padding: 0 .35rem; }
-.at-touch.at-playing .at-nade { display: flex; }
-.at-result { display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: .5rem; margin: .4rem 0; }
-.at-result div { background: rgb(255 255 255 / .07); border-radius: .5rem; padding: .45rem .8rem; }
-.at-result b { display: block; font-size: 1.35rem; color: #fff; font-variant-numeric: tabular-nums; }
-.at-result span { font-size: .68rem; text-transform: uppercase; letter-spacing: .05em; color: rgb(161 161 170); }
-.at-score { font-size: 3.4rem; font-weight: 800; color: #facc15; line-height: 1; font-variant-numeric: tabular-nums; }
-.at-points td.p { white-space: normal; max-width: none; }
-.at-points td.p small { color: rgb(113 113 122); margin-left: .25rem; }
-.at-note { font-size: .8rem; color: rgb(161 161 170); }
-.at-link { border-color: rgb(250 204 21 / .5); }
-.at-code { font: 800 2rem/1.2 ui-monospace, monospace; letter-spacing: .08em; color: #facc15; text-align: center; padding: .35rem 0; user-select: all; }
-.at-link .at-note + .at-note { margin-top: .4rem; }
-.at-dots { display: inline-block; width: .5rem; height: .5rem; border-radius: 50%; background: #facc15; animation: at-pulse 1.6s ease-in-out infinite; vertical-align: middle; }
-@keyframes at-pulse { 0%, 100% { opacity: .2; } 50% { opacity: 1; } }
-.at-note b { color: #fff; }
-.at-sound { margin-top: .5rem; font-size: .75rem; color: rgb(161 161 170); background: none; border: 0; cursor: pointer; padding: .2rem 0; }
-.at-sound:hover { color: #fff; }
-.at-card { border-radius: .75rem; border: 1px solid rgb(255 255 255 / .15); background: rgb(0 0 0 / .6); backdrop-filter: blur(2px); padding: 1rem 1.1rem; }
-.at-card h3 { font-weight: 800; color: #fff; display: flex; justify-content: space-between; align-items: baseline; margin-bottom: .5rem; }
-.at-card h3 small { font-weight: 400; font-size: .7rem; color: rgb(161 161 170); }
-.at-board { width: 100%; font-size: .85rem; border-collapse: collapse; font-variant-numeric: tabular-nums; }
-.at-board td { padding: .32rem .25rem; border-top: 1px solid rgb(63 63 70 / .5); color: rgb(212 212 216); white-space: nowrap; }
-.at-board td.n { color: rgb(113 113 122); width: 1.8rem; }
-.at-board td.p { width: 100%; max-width: 0; overflow: hidden; text-overflow: ellipsis; }
-.at-board td.s { text-align: right; font-weight: 800; color: #facc15; }
-.at-board th { font-size: .62rem; letter-spacing: .05em; text-transform: uppercase; color: rgb(113 113 122); font-weight: 600;
-  text-align: right; padding: 0 .25rem .3rem; white-space: nowrap; }
-.at-board th.l { text-align: left; }
-.at-board td.c { text-align: right; color: rgb(212 212 216); }
-.at-result div.hs { background: rgb(250 204 21 / .15); }
-.at-result div.hs b { color: #facc15; }
-.at-result div.gib { background: rgb(249 115 22 / .15); }
-.at-result div.gib b { color: #fb923c; }
-.at-break { font-size: .78rem; color: rgb(212 212 216); }
-.at-break b { color: #fff; }
-.at-board tr.me td { background: rgb(250 204 21 / .1); }
-.at-board a:hover { color: #60a5fa; }
-.at-empty { font-size: .8rem; color: rgb(113 113 122); font-style: italic; }
-@media (max-width: 640px) {
-  .at-overlay h2 { font-size: 1.4rem; }
-  .at-score { font-size: 2.4rem; }
-  .at-result { grid-template-columns: repeat(3, minmax(0, 1fr)); }
-  .at-overlay p { font-size: .8rem; }
-}
+  :root { --gold: #f5c242; --ink: #e9ecf2; --dim: #8a93a6; --line: #2a3142; --panel: rgba(16,19,27,.88); --red: #ff5a4d; --blue: #5aa2ff; }
+  html, body { margin: 0; height: 100%; overflow: hidden; background: #0b0d12; color: var(--ink); font: 15px/1.45 system-ui, -apple-system, "Segoe UI", sans-serif; }
+  canvas#view { display: block; width: 100vw; height: 100vh; }
+  [hidden] { display: none !important; }
+  .ov { position: fixed; inset: 0; display: flex; align-items: center; justify-content: center; background: radial-gradient(ellipse at center, rgba(8,10,14,.35), rgba(8,10,14,.78)); }
+  .card { background: var(--panel); border: 1px solid var(--line); border-radius: 16px; padding: 24px 28px; box-sizing: border-box; backdrop-filter: blur(10px);
+    box-shadow: 0 24px 80px rgba(0,0,0,.55); width: min(1060px, calc(100vw - 28px)); max-height: calc(100vh - 28px); overflow: auto; }
+  .head { display: flex; justify-content: space-between; align-items: flex-start; gap: 12px; }
+  h1 { margin: 0; font-size: 34px; font-weight: 900; letter-spacing: .01em; line-height: 1.1; }
+  h1 em { font-style: normal; color: var(--gold); }
+  .kicker { font: 700 11px/1 ui-monospace, monospace; letter-spacing: .28em; color: var(--gold); text-transform: uppercase; margin-bottom: 8px; }
+  .muted { color: var(--dim); font-size: 13px; }
+  a.home { flex: none; padding: 7px 12px; border-radius: 8px; border: 1px solid var(--line); background: #171b25; color: var(--gold); text-decoration: none; font-weight: 700; font-size: 14px; white-space: nowrap; }
+  a.home:hover { border-color: var(--gold); }
+  .cols { display: grid; grid-template-columns: 1.15fr 1fr; gap: 22px; margin-top: 18px; }
+  @media (max-width: 860px) { .cols { grid-template-columns: 1fr; } }
+  h3 { margin: 0 0 8px; font-size: 12px; letter-spacing: .14em; text-transform: uppercase; color: var(--dim); font-weight: 700; display: flex; justify-content: space-between; gap: 8px; }
+  h3 small { text-transform: none; letter-spacing: 0; font-weight: 400; }
+  .weapons { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+  .weapons button { text-align: left; padding: 12px 14px; border-radius: 12px; border: 1px solid var(--line); background: #151923; color: inherit; cursor: pointer; font: inherit; transition: border-color .12s, background .12s, transform .12s; }
+  .weapons button:hover { transform: translateY(-1px); border-color: #46506a; }
+  .weapons button.on { border-color: var(--gold); background: linear-gradient(180deg, #2b2513, #1a1810); }
+  .weapons b { display: block; font-size: 17px; }
+  .weapons small { display: block; color: var(--dim); font-size: 12px; margin-top: 2px; }
+  .box { border: 1px solid var(--line); border-radius: 12px; padding: 14px; margin-top: 14px; background: rgba(21,25,35,.7); }
+  .fields { display: grid; grid-template-columns: repeat(3, 1fr); gap: 10px; }
+  label { display: block; font-size: 12px; color: var(--dim); }
+  label span.v { float: right; color: var(--ink); font-variant-numeric: tabular-nums; }
+  input[type=number], select { width: 100%; box-sizing: border-box; margin-top: 4px; padding: 8px 9px; border-radius: 8px; border: 1px solid var(--line); background: #0f1219; color: var(--ink); font: 600 15px ui-monospace, monospace; }
+  input[type=number]:focus, select:focus { outline: 2px solid var(--gold); outline-offset: 1px; }
+  input[type=range] { width: 100%; margin: 6px 0 0; accent-color: var(--gold); }
+  input[type=color] { width: 100%; height: 34px; margin-top: 4px; padding: 2px; border-radius: 8px; border: 1px solid var(--line); background: #0f1219; }
+  .cm { margin-top: 10px; font-size: 13px; color: var(--dim); } .cm b { color: var(--gold); font: 800 16px ui-monospace, monospace; }
+  .xh { display: grid; grid-template-columns: 96px 1fr; gap: 14px; align-items: start; }
+  .xh canvas { width: 96px; height: 96px; border-radius: 10px; border: 1px solid var(--line); background: linear-gradient(135deg, #7fa7d6 0 34%, #e2b81f 34% 62%, #2f5a22 62% 100%); }
+  .xh .fields { grid-template-columns: repeat(3, 1fr); }
+  .go { display: block; width: 100%; margin-top: 16px; padding: 17px; font-size: 21px; font-weight: 900; letter-spacing: .08em; border: 0; border-radius: 12px; background: linear-gradient(180deg, #ffd45e, #f0b422); color: #14161c; cursor: pointer; box-shadow: 0 8px 24px rgba(245,194,66,.25); }
+  .go:hover { filter: brightness(1.06); } .go:disabled { opacity: .55; cursor: wait; }
+  .go:focus-visible { outline: 3px solid #fff; outline-offset: 2px; }
+  .sec { background: #232a3a; color: var(--ink); font-size: 14px; padding: 10px 14px; border: 0; border-radius: 8px; cursor: pointer; font-weight: 600; }
+  table { width: 100%; border-collapse: collapse; font-size: 14px; font-variant-numeric: tabular-nums; }
+  th { font-size: 10px; letter-spacing: .08em; text-transform: uppercase; color: #6b7385; font-weight: 600; text-align: right; padding: 0 4px 4px; }
+  th.l { text-align: left; }
+  td { padding: 5px 4px; border-top: 1px solid #222838; }
+  td.n { color: #6b7385; width: 1.6em; } td.s { text-align: right; font-weight: 800; color: var(--gold); } td.c { text-align: right; color: #c9cfdb; }
+  td.w { color: var(--dim); font: 700 10px ui-monospace, monospace; letter-spacing: .06em; }
+  tr.me td { background: rgba(245,194,66,.1); }
+  td a { color: inherit; text-decoration: none; } td a:hover { color: #7fb0ff; }
+  .empty { color: var(--dim); font-size: 13px; margin: 4px 0; }
+  .keys { margin: 12px 0 0; font-size: 13px; color: #c9cfdb; line-height: 1.9; }
+  kbd { display: inline-block; min-width: 1.4em; padding: 1px 6px; border: 1px solid #3a4152; border-bottom-width: 2px; border-radius: 5px; font: 600 12px ui-monospace, monospace; text-align: center; background: #171b25; }
+  .code { font: 800 26px ui-monospace, monospace; color: var(--gold); letter-spacing: .08em; user-select: all; }
+  .err { color: #ff8a7a; font-weight: 600; }
+  .row { display: flex; gap: 10px; flex-wrap: wrap; margin-top: 16px; align-items: center; } .row .go { margin-top: 0; flex: 1; }
+
+  /* ---- in the game ---- */
+  #hud { position: fixed; inset: 0; pointer-events: none; font-variant-numeric: tabular-nums; }
+  #top { position: absolute; top: 14px; left: 50%; transform: translateX(-50%); display: flex; gap: 10px; align-items: stretch; }
+  .pill { background: rgba(10,12,18,.62); border: 1px solid rgba(255,255,255,.12); border-radius: 12px; padding: 6px 16px; text-align: center; backdrop-filter: blur(4px); min-width: 86px; }
+  .pill small { display: block; font: 700 9px/1.2 ui-monospace, monospace; letter-spacing: .2em; color: var(--dim); text-transform: uppercase; }
+  .pill b { font: 800 28px/1.15 ui-monospace, monospace; color: #fff; }
+  #score b { color: var(--gold); } #timer.low b { color: var(--red); }
+  #bar { position: absolute; top: 0; left: 0; height: 3px; background: var(--gold); width: 100%; transform-origin: left; }
+  #ammo { position: absolute; bottom: 20px; right: 26px; text-align: right; text-shadow: 0 2px 6px #000; }
+  #ammo b { font: 800 40px/1 ui-monospace, monospace; color: #fff; } #ammo span { font: 700 18px ui-monospace, monospace; color: var(--dim); }
+  #ammo small { display: block; font: 700 11px ui-monospace, monospace; letter-spacing: .16em; color: var(--dim); text-transform: uppercase; margin-top: 2px; }
+  #ammo.reload b { color: var(--gold); font-size: 22px; letter-spacing: .1em; }
+  #nades { position: absolute; bottom: 22px; left: 26px; display: flex; gap: 6px; align-items: center; font: 700 11px ui-monospace, monospace; letter-spacing: .16em; color: var(--dim); text-transform: uppercase; text-shadow: 0 2px 6px #000; }
+  #nades i { width: 14px; height: 18px; border-radius: 5px 5px 7px 7px; background: #7d9a4a; border: 1px solid #1c2410; box-shadow: inset 0 -5px 0 rgba(0,0,0,.25); }
+  #nades i.used { background: transparent; border-color: rgba(255,255,255,.25); box-shadow: none; }
+  #xhair { position: absolute; left: 50%; top: 50%; width: 96px; height: 96px; margin: -48px 0 0 -48px; }
+  #hit { position: absolute; left: 50%; top: 50%; width: 44px; height: 44px; margin: -22px 0 0 -22px; opacity: 0; }
+  #hit.on { animation: hit .22s ease-out; } #hit.kill path { stroke: var(--red); stroke-width: 3; }
+  @keyframes hit { from { opacity: 1; transform: scale(.75); } to { opacity: 0; transform: scale(1.25); } }
+  #feed { position: absolute; left: 50%; top: calc(50% + 62px); transform: translateX(-50%); text-align: center; }
+  #feed div { font: 800 17px ui-monospace, monospace; color: var(--gold); text-shadow: 0 2px 6px #000; animation: pop .9s ease-out forwards; white-space: nowrap; }
+  #feed div.head { color: var(--red); } #feed div.gib { color: #ffb347; } #feed div.bad { color: #9aa3b5; font-size: 13px; }
+  @keyframes pop { 0% { opacity: 0; transform: translateY(8px) scale(.9); } 15% { opacity: 1; transform: none; } 70% { opacity: 1; } 100% { opacity: 0; transform: translateY(-14px); } }
+  #streak { position: absolute; top: 84px; left: 50%; transform: translateX(-50%); font: 800 13px ui-monospace, monospace; letter-spacing: .2em; color: var(--gold); text-shadow: 0 2px 6px #000; text-transform: uppercase; }
+  #count { position: absolute; top: 36%; left: 50%; transform: translate(-50%, -50%); font: 900 150px system-ui, sans-serif; color: #fff; text-shadow: 0 6px 30px rgba(0,0,0,.7); }
+  #scope { position: fixed; inset: 0; pointer-events: none;
+    background: radial-gradient(circle at center, transparent 0, transparent 34vh, rgba(0,0,0,.92) 34.4vh, #000 36vh); }
+  #scope::before, #scope::after { content: ""; position: absolute; background: rgba(0,0,0,.8); }
+  #scope::before { left: 50%; top: calc(50% - 34vh); width: 1px; height: 68vh; } #scope::after { top: 50%; left: calc(50% - 34vh); height: 1px; width: 68vh; }
+  #rawnote { position: absolute; bottom: 8px; left: 50%; transform: translateX(-50%); font: 600 10px ui-monospace, monospace; color: rgba(255,255,255,.45); letter-spacing: .08em; }
+  .big { font: 900 76px/1 ui-monospace, monospace; color: var(--gold); margin: 6px 0 2px; }
+  .stats { display: grid; grid-template-columns: repeat(4, 1fr); gap: 8px; margin-top: 14px; }
+  .stats div { border: 1px solid var(--line); border-radius: 10px; padding: 9px 10px; background: rgba(21,25,35,.7); }
+  .stats small { display: block; font: 700 9px ui-monospace, monospace; letter-spacing: .16em; color: var(--dim); text-transform: uppercase; }
+  .stats b { font: 800 22px ui-monospace, monospace; }
+  @media (max-width: 620px) { .stats { grid-template-columns: repeat(2, 1fr); } .fields, .xh .fields { grid-template-columns: repeat(2, 1fr); } h1 { font-size: 26px; } }
+  @media (prefers-reduced-motion: reduce) { #feed div, #hit.on { animation-duration: .01s; } }
 </style>
-
-<div class="relative min-h-[calc(100svh-4rem)] bg-zinc-900 bg-cover bg-center bg-fixed text-white"
-     style="background-image: linear-gradient(to bottom, rgba(0,0,0,.6), rgba(0,0,0,.4) 40%, rgba(0,0,0,.8)), url('/img/bullet.jpg');">
-<div class="mx-auto w-full max-w-7xl px-4 py-6 md:px-16 md:py-8">
-
-    <div class="mb-6 drop-shadow-lg">
-        <h1 class="text-3xl md:text-5xl font-extrabold tracking-wide">Aim trainer</h1>
-        <p class="mt-2 text-sm text-zinc-300">
-            <?= AimTrainer::ROUND_SECONDS ?> seconds, as many targets as you can.
-            Head <?= AimTrainer::POINTS_HEADSHOT ?>, body <?= AimTrainer::POINTS_HIT ?>, every <?= AimTrainer::STREAK ?> hits in a row +<?= AimTrainer::POINTS_STREAK ?>.
-            <?= AimTrainer::GRENADES ?> grenades: <?= AimTrainer::POINTS_GIB ?> per gib, +<?= AimTrainer::POINTS_MULTI_GIB ?> for every further gib of the same grenade.
-            Just for fun &ndash; not part of the ladder.
-            Want to move while you shoot? Try the <a href="/run" class="text-yellow-300 hover:underline">QR hunt</a> &ndash; the real maps in first person, with the rifle.
-        </p>
-    </div>
-</div>
-
-<!-- the game: always 1280 x 720 (AimTrainer::WIDTH / HEIGHT, so every round is played at the same size) and only
-     with a mouse; it shows from a 1340 px window (1280 + scrollbar + page padding), the script checks the mouse -->
-<div class="mx-auto hidden px-4 pb-6 min-[1340px]:block" style="width: <?= AimTrainer::WIDTH + 32 ?>px">
-            <div class="at-wrap" id="at">
-                <canvas id="at-canvas" width="<?= AimTrainer::WIDTH ?>" height="<?= AimTrainer::HEIGHT ?>" aria-label="Aim trainer"></canvas>
-                <div class="at-overlay" id="at-start">
-                    <h2>READY?</h2>
-                    <p>Targets pop up on the map and run away fast. Click them &ndash; a headshot counts double.
-                        Every shot that hits nothing ends your streak.</p>
-                    <p><b>Grenades (<?= AimTrainer::GRENADES ?>):</b> right-click or press <b>G</b>.
-                        It explodes after half a second: wait until targets stand close together.</p>
-                    <p class="at-note"><?= $authPlayer
-                        ? 'Playing as <b>' . h($authPlayer->name) . '</b> &ndash; your best round goes on the board.'
-                        : 'You are playing as a guest: your score counts only for you. To get on the board, say <b>' . h($linkCode) . '</b> in a game on a cubeLadder server.' ?></p>
-                    <p class="at-note js-at-gate" hidden></p>
-                    <button type="button" class="at-btn" id="at-go">START</button>
-                </div>
-                <button type="button" class="at-nade" id="at-nade" aria-label="Grenade"><img src="/img/weapons/grenade.svg" alt=""><span id="at-nade-n"></span></button>
-                <div class="at-overlay" id="at-end" hidden></div>
-            </div>
-            <button type="button" class="at-sound" id="at-sound"></button>
-</div>
-
-<div class="mx-auto w-full max-w-7xl px-4 pb-6 md:px-16 md:pb-8">
-    <div class="grid items-start gap-6 md:grid-cols-2 lg:grid-cols-3">
-        <!-- below the game's width only this note, the boards and the points -->
-        <div class="at-card min-[1340px]:hidden">
-            <h3>On a desktop with a mouse</h3>
-            <p class="at-note">To keep the board fair the aim trainer is played at one fixed size (<?= AimTrainer::WIDTH ?> &times; <?= AimTrainer::HEIGHT ?>) and only with a mouse:
-                open <b>cubeladder.ovh/play</b> on a desktop or laptop with a browser window at least 1340 px wide. The boards and the points are below.</p>
-        </div>
-        <div class="contents">
-            <?php if (!$authPlayer && $linkCode): ?>
-            <!-- not recognised by IP: prove who you are with a code in the game chat (PlayerLink); the page waits for it -->
-            <div class="at-card at-link" id="at-link">
-                <h3>Get on the board <small>playing as guest</small></h3>
-                <p class="at-note">Say this in the chat of any game on a cubeLadder server:</p>
-                <div class="at-code"><?= h($linkCode) ?></div>
-                <p class="at-note">The servers' logs are read every 10 minutes. This page waits and recognises you by itself &ndash;
-                    on this browser for a year, also on a phone. The code is valid for <?= \App\Service\PlayerLink::VALID_HOURS ?> hours.</p>
-                <p class="at-note js-link-state"><span class="at-dots"></span> waiting for your code&hellip;</p>
-            </div>
-            <?php endif; ?>
-            <div class="at-card">
-                <h3>This week <small>resets Monday 00:00 UTC</small></h3>
-                <div id="at-week"></div>
-            </div>
-            <div class="at-card">
-                <h3>All time</h3>
-                <div id="at-all"></div>
-            </div>
-            <!-- the points, as the game counts them (AimTrainer::score) -->
-            <div class="at-card">
-                <h3>Points <small>per hit</small></h3>
-                <table class="at-board at-points">
-                    <tr><td class="p">Body hit</td><td class="s"><?= AimTrainer::POINTS_HIT ?></td></tr>
-                    <tr><td class="p">Headshot</td><td class="s"><?= AimTrainer::POINTS_HEADSHOT ?></td></tr>
-                    <tr><td class="p">Every <?= AimTrainer::STREAK ?>th hit in a row <small>streak</small></td><td class="s">+<?= AimTrainer::POINTS_STREAK ?></td></tr>
-                    <tr><td class="p">Gib by grenade</td><td class="s"><?= AimTrainer::POINTS_GIB ?></td></tr>
-                    <tr><td class="p">Each further gib of the same grenade</td><td class="s">+<?= AimTrainer::POINTS_MULTI_GIB ?></td></tr>
-                </table>
-                <p class="at-note" style="margin-top:.5rem">A headshot as your <?= AimTrainer::STREAK ?>th hit in a row shows +<?= AimTrainer::POINTS_HEADSHOT + AimTrainer::POINTS_STREAK ?>.
-                    A miss, an escaped target or a grenade that gibs nobody ends the streak.</p>
-            </div>
-        </div>
-    </div>
-</div>
-</div>
-
-<?php $this->start('scriptBottom'); ?>
-<script>
-(function () {
-    const RULES = <?= json_encode([
-        'seconds' => AimTrainer::ROUND_SECONDS, 'hit' => AimTrainer::POINTS_HIT, 'headshot' => AimTrainer::POINTS_HEADSHOT,
-        'streakBonus' => AimTrainer::POINTS_STREAK, 'streak' => AimTrainer::STREAK,
-        'grenades' => AimTrainer::GRENADES, 'gib' => AimTrainer::POINTS_GIB, 'multiGib' => AimTrainer::POINTS_MULTI_GIB,
-        'maxAlive' => AimTrainer::MAX_ALIVE, 'width' => AimTrainer::WIDTH, 'height' => AimTrainer::HEIGHT,
-    ]) ?>;
-    const MAPS = <?= json_encode($maps) ?>;
-    const ME = <?= json_encode($authPlayer?->id) ?>;
-
-    // guest with a link code: ask every 20 s whether it was said in a game (the import runs every 10 minutes);
-    // on a match the server sets the identity cookie and the page reloads as that player. Not during a round.
-    (function () {
-        const box = document.getElementById('at-link');
-        if (!box) return;
-        const state = box.querySelector('.js-link-state');
-        const started = Date.now();
-        const tick = async () => {
-            if (Date.now() - started > <?= \App\Service\PlayerLink::VALID_HOURS ?> * 3600e3) { state.textContent = 'Code expired - reload the page for a new one.'; return; }
-            try {
-                const r = await (await fetch('/play/link', {headers: {'Accept': 'application/json'}, cache: 'no-store'})).json();
-                if (r.linked) {
-                    state.innerHTML = 'Got it: you are <b></b>. Reloading&hellip;';
-                    state.querySelector('b').textContent = r.name;
-                    const reload = () => document.querySelector('.at-wrap.at-playing') ? setTimeout(reload, 2000) : location.reload();
-                    setTimeout(reload, 1500);
-                    return;
-                }
-            } catch (e) { /* offline for a moment: try again */ }
-            setTimeout(tick, 20000);
-        };
-        setTimeout(tick, 5000);
-    })();
-    const CSRF = document.querySelector('meta[name="csrfToken"]')?.content || '';
-    const esc = (s) => String(s ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
-    const flag = (iso) => {
-        if (!iso || iso.length !== 2) return '';
-        const A = 0x1F1E6 - 65;
-        return String.fromCodePoint(iso.toUpperCase().charCodeAt(0) + A, iso.toUpperCase().charCodeAt(1) + A);
-    };
-
-    // --- boards --------------------------------------------------------
-    function board(el, rows) {
-        el.innerHTML = rows.length ? '<table class="at-board"><thead><tr>' +
-                '<th class="l">#</th><th class="l">Player</th><th>Points</th><th>Headshots</th><th>Gibs</th><th>Accuracy</th>' +
-            '</tr></thead><tbody>' + rows.map((r, i) =>
-            '<tr class="' + (r.player_id === ME ? 'me' : '') + '"' + (r.avg_reaction_ms ? ' title="reaction ' + r.avg_reaction_ms + ' ms"' : '') + '>' +
-                '<td class="n">' + (i + 1) + '</td>' +
-                '<td class="p"><a href="/players/view/' + esc(r.player_id) + '">' + esc(r.name) + '</a> ' + flag(r.country) + '</td>' +
-                '<td class="s">' + r.score + '</td>' +
-                '<td class="c">' + r.headshots + '</td>' +
-                '<td class="c">' + r.gibs + '</td>' +
-                '<td class="c">' + r.accuracy + '%</td>' +
-            '</tr>').join('') + '</tbody></table>'
-            : '<p class="at-empty">Nobody yet &ndash; be the first.</p>';
-    }
-    board(document.getElementById('at-week'), <?= json_encode($week) ?>);
-    board(document.getElementById('at-all'), <?= json_encode($allTime) ?>);
-
-    // --- canvas ----------------------------------------------------------
-    const canvas = document.getElementById('at-canvas');
-    const ctx = canvas.getContext('2d');
-    // one fixed size for everyone (AimTrainer::WIDTH x HEIGHT CSS pixels): targets and distances are the same
-    // on every screen; only the sharpness follows the screen's pixel ratio
-    const W = RULES.width, H = RULES.height;
-    let dpr = 1;
-    function resize() {
-        dpr = Math.min(window.devicePixelRatio || 1, 2);
-        canvas.width = Math.round(W * dpr); canvas.height = Math.round(H * dpr);
-        ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
-        gate();
-    }
-    // the round may only start with a mouse and a window wide enough for the whole game
-    let touched = false;
-    const gateNote = document.querySelector('.js-at-gate');
-    function gate() {
-        const mouseOk = window.matchMedia('(any-pointer: fine)').matches;
-        const width = document.documentElement.clientWidth;
-        const sizeOk = width >= W + 32;
-        const why = !mouseOk ? 'The aim trainer needs a mouse.'
-            : !sizeOk ? 'Make the browser window wider: the game is ' + W + ' × ' + H + ' and needs ' + (W + 32) + ' px (now ' + width + ').' : '';
-        if (gateNote) { gateNote.textContent = why; gateNote.hidden = !why; }
-        const go = document.getElementById('at-go');
-        if (go && state !== 'play') go.disabled = !!why;
-        return !why;
-    }
-    window.addEventListener('resize', resize);
-
-    const img = (src) => { const i = new Image(); i.src = src; return i; };
-    const ICONS = {hs: img('/img/achievements/headshot.svg'), gun: img('/img/weapons/sniper.svg'),
-        gib: img('/img/achievements/gibbed.svg'), nade: img('/img/weapons/grenade.svg')};
-    let bg = null, bgName = '';
-    let mapIndex = Math.floor(Math.random() * Math.max(1, MAPS.length));
-    function nextMap() {
-        if (!MAPS.length) return;
-        const m = MAPS[mapIndex++ % MAPS.length];
-        bg = img(m.url); bgName = m.name;
-    }
-    nextMap();
-
-    // --- sound: "Headshot!" is webroot/sounds/headshot.mp3 - made with TTSMaker
-    // (free, public use allowed), trimmed and levelled with ffmpeg; not
-    // AssaultCube's own, that needs the AC team's OK. Without the file the
-    // browser says it. The boom is made here.
-    let soundOn = true;
-    try { soundOn = localStorage.getItem('aimSound') !== 'off'; } catch (e) {}
-    const soundBtn = document.getElementById('at-sound');
-    const showSound = () => { soundBtn.textContent = soundOn ? '🔊 Sound on' : '🔇 Sound off'; };
-    soundBtn.addEventListener('click', () => {
-        soundOn = !soundOn;
-        try { localStorage.setItem('aimSound', soundOn ? 'on' : 'off'); } catch (e) {}
-        if (!soundOn && window.speechSynthesis) speechSynthesis.cancel();
-        showSound();
-    });
-    showSound();
-
-    let voice = null;
-    function pickVoice() {
-        const all = window.speechSynthesis ? speechSynthesis.getVoices() : [];
-        const en = all.filter(v => /^en/i.test(v.lang));
-        voice = en.find(v => /male|daniel|david|george|guy/i.test(v.name) && !/female/i.test(v.name)) || en[0] || null;
-    }
-    if (window.speechSynthesis) { pickVoice(); speechSynthesis.addEventListener?.('voiceschanged', pickVoice); }
-    let headshotBuf = null;
-    async function loadSounds() {
-        if (headshotBuf || !audio) return;
-        try {
-            const res = await fetch('/sounds/headshot.mp3');
-            if (res.ok) headshotBuf = await audio.decodeAudioData(await res.arrayBuffer());
-        } catch (e) { /* no file: the browser's voice */ }
-    }
-    function sayHeadshot() {
-        if (!soundOn) return;
-        if (headshotBuf && audio) {
-            const src = audio.createBufferSource();
-            src.buffer = headshotBuf;
-            src.connect(audio.destination);
-            src.start();
-            return;
-        }
-        if (!window.speechSynthesis) return;
-        speechSynthesis.cancel(); // two headshots fast: only the newest speaks
-        const u = new SpeechSynthesisUtterance('Headshot!');
-        if (voice) u.voice = voice;
-        u.rate = 1.15; u.pitch = 0.55; u.volume = 1;
-        speechSynthesis.speak(u);
-    }
-
-    let audio = null, echo = null;
-    // noise buffers: white (crack) and brown (blast, rumble - deep, no pitch)
-    function noise(seconds, brown) {
-        const len = Math.floor(audio.sampleRate * seconds);
-        const buf = audio.createBuffer(1, len, audio.sampleRate);
-        const d = buf.getChannelData(0);
-        let last = 0;
-        for (let i = 0; i < len; i++) {
-            const w = Math.random() * 2 - 1;
-            d[i] = brown ? (last = (last + 0.02 * w) / 1.02) * 3.5 : w;
-        }
-        const src = audio.createBufferSource();
-        src.buffer = buf;
-        return src;
-    }
-    // a short outdoor echo: decaying noise as impulse response
-    function echoNode() {
-        const len = Math.floor(audio.sampleRate * 2.2);
-        const ir = audio.createBuffer(2, len, audio.sampleRate);
-        for (let c = 0; c < 2; c++) {
-            const d = ir.getChannelData(c);
-            for (let i = 0; i < len; i++) d[i] = (Math.random() * 2 - 1) * Math.pow(1 - i / len, 3);
-        }
-        const conv = audio.createConvolver();
-        conv.buffer = ir;
-        const wet = audio.createGain();
-        wet.gain.value = 0.35;
-        conv.connect(wet).connect(audio.destination);
-        return conv;
-    }
-    // soft clipping: makes the blast dirty instead of clean
-    function distortion(amount) {
-        const curve = new Float32Array(1024);
-        for (let i = 0; i < 1024; i++) {
-            const x = i / 512 - 1;
-            curve[i] = (1 + amount) * x / (1 + amount * Math.abs(x));
-        }
-        const ws = audio.createWaveShaper();
-        ws.curve = curve;
-        return ws;
-    }
-    // pistol shot for a body hit: crack, a short dirty bang, a small punch
-    function pistol() {
-        if (!soundOn) return;
-        try {
-            audio = audio || new (window.AudioContext || window.webkitAudioContext)();
-            echo = echo || echoNode();
-            const now = audio.currentTime;
-            const out = audio.createGain();
-            out.gain.value = 0.6;
-            out.connect(audio.destination);
-            out.connect(echo);
-            const env = (node, peak, attack, decay) => {
-                const g = audio.createGain();
-                g.gain.setValueAtTime(0.0001, now);
-                g.gain.exponentialRampToValueAtTime(peak, now + attack);
-                g.gain.exponentialRampToValueAtTime(0.0001, now + attack + decay);
-                node.connect(g);
-                return g;
-            };
-            const crack = noise(0.08, false);
-            const hp = audio.createBiquadFilter(); hp.type = 'highpass'; hp.frequency.value = 1800;
-            crack.connect(hp);
-            env(hp, 0.8, 0.001, 0.05).connect(out);
-            const bang = noise(0.3, false);
-            const lp = audio.createBiquadFilter(); lp.type = 'lowpass';
-            lp.frequency.setValueAtTime(5000, now);
-            lp.frequency.exponentialRampToValueAtTime(500, now + 0.15);
-            const drive = distortion(20);
-            bang.connect(lp).connect(drive);
-            env(drive, 0.9, 0.001, 0.18).connect(out);
-            const punch = noise(0.12, true);
-            const lp2 = audio.createBiquadFilter(); lp2.type = 'lowpass'; lp2.frequency.value = 250;
-            punch.connect(lp2);
-            env(lp2, 1.2, 0.002, 0.08).connect(out);
-            crack.start(now); bang.start(now); punch.start(now);
-        } catch (e) { /* no Web Audio: silent */ }
-    }
-
-    function boom() {
-        if (!soundOn) return;
-        try {
-            audio = audio || new (window.AudioContext || window.webkitAudioContext)();
-            echo = echo || echoNode();
-            const now = audio.currentTime;
-            const out = audio.createDynamicsCompressor();
-            out.connect(audio.destination);
-            out.connect(echo);
-            const env = (node, peak, attack, decay) => {
-                const g = audio.createGain();
-                g.gain.setValueAtTime(0.0001, now);
-                g.gain.exponentialRampToValueAtTime(peak, now + attack);
-                g.gain.exponentialRampToValueAtTime(0.0001, now + attack + decay);
-                node.connect(g);
-                return g;
-            };
-            // 1. crack: very short and bright
-            const crack = noise(0.12, false);
-            const hp = audio.createBiquadFilter(); hp.type = 'highpass'; hp.frequency.value = 900;
-            crack.connect(hp);
-            env(hp, 0.9, 0.002, 0.09).connect(out);
-            // 2. blast: brown noise, the low-pass closes as it rings out, driven into distortion
-            const blast = noise(1.8, true);
-            const lp = audio.createBiquadFilter(); lp.type = 'lowpass'; lp.Q.value = 0.7;
-            lp.frequency.setValueAtTime(5000, now);
-            lp.frequency.exponentialRampToValueAtTime(180, now + 1.4);
-            const drive = distortion(8);
-            blast.connect(lp).connect(drive);
-            env(drive, 1.0, 0.008, 1.5).connect(out);
-            // 3. rumble: the deep tail you feel more than hear
-            const rumble = noise(2.4, true);
-            const lp2 = audio.createBiquadFilter(); lp2.type = 'lowpass'; lp2.frequency.value = 110;
-            rumble.connect(lp2);
-            env(lp2, 1.4, 0.03, 2.2).connect(out);
-            crack.start(now); blast.start(now); rumble.start(now);
-        } catch (e) { /* no Web Audio: silent */ }
-    }
-
-    // same random numbers as every other browser with this seed
-    function mulberry32(a) {
-        return function () {
-            a |= 0; a = a + 0x6D2B79F5 | 0;
-            let t = Math.imul(a ^ a >>> 15, 1 | a);
-            t = t + Math.imul(t ^ t >>> 7, 61 | t) ^ t;
-            return ((t ^ t >>> 14) >>> 0) / 4294967296;
-        };
-    }
-
-    // --- round state -------------------------------------------------------
-    let state = 'idle', token = null, rnd = Math.random, t0 = 0, nextSpawn = 0;
-    resize();                                                // sharpness + the start gate (needs state)
-    let targets = [], effects = [], feed = [];
-    let events = '', reactions = [], score = 0, streak = 0, hits = 0, shots = 0, heads = 0;
-    let nades = 0, flying = [], gibs = 0, gibPoints = 0, armed = false;
-    let mouse = null, shake = 0;
-    const MAX_ALIVE = RULES.maxAlive;
-    const FUSE = 550;                 // ms from the throw to the bang
-    const BLAST = () => H * 0.2;      // blast radius
-    const ms = () => performance.now() - t0;
-    const progress = () => Math.min(1, ms() / (RULES.seconds * 1000));
-
-    function spawn(now) {
-        const p = progress();
-        const h = H * (0.24 - 0.09 * p);            // targets shrink over the round
-        const x = W * 0.07 + rnd() * W * 0.86;
-        const y = H * 0.42 + rnd() * (H * 0.56 - h); // feet on the lower part of the map
-        targets.push({x, y, h, team: rnd() < 0.5 ? 'CLA' : 'RVSF', born: now, life: 1700 - 650 * p, dir: rnd() < 0.5 ? -1 : 1});
-    }
-
-    // body and head of a target at time t
-    function shape(tg, t) {
-        const age = t - tg.born;
-        const pop = Math.min(1, age / 120);
-        const h = tg.h * (0.6 + 0.4 * pop);
-        const sway = Math.sin(age / 180) * tg.h * 0.08 * tg.dir;
-        const cx = tg.x + sway, top = tg.y + tg.h - h;
-        const r = h * 0.15;
-        return {cx, head: {x: cx, y: top + r, r}, body: {x: cx - h * 0.21, y: top + 2 * r + h * 0.02, w: h * 0.42, h: h - 2 * r - h * 0.02}};
-    }
-
-    // a grenade flies from the bottom to (px, py) and explodes after FUSE
-    function throwNade(px, py) {
-        if (state !== 'play' || nades <= 0) return;
-        nades--;
-        armed = false;
-        flying.push({x0: W / 2, y0: H, x: px, y: py, t: ms()});
-        updateNadeButton();
-    }
-
-    function explode(n, now) {
-        const R = BLAST();
-        const gibbed = [];
-        targets = targets.filter(tg => {
-            const s = shape(tg, now);
-            const cy = s.body.y + s.body.h / 2;
-            if (Math.hypot(s.cx - n.x, cy - n.y) <= R + s.body.w / 2) { gibbed.push(tg); return false; }
-            return true;
-        });
-        events += 'n' + 'g'.repeat(gibbed.length);
-        let pts = 0, streakBonus = false;
-        gibbed.forEach((tg, i) => {
-            let p = RULES.gib + (i > 0 ? RULES.multiGib : 0);
-            gibPoints += p;
-            streak++;
-            if (streak % RULES.streak === 0) { p += RULES.streakBonus; streakBonus = true; }
-            pts += p;
-            feed.unshift({t: now, gib: true, team: tg.team});
-        });
-        feed.length = Math.min(feed.length, 5);
-        gibs += gibbed.length;
-        score += pts;
-        shake = 10;
-        boom();
-        const label = gibbed.length >= 3 ? 'MULTI GIB' : (gibbed.length === 2 ? 'DOUBLE GIB' : (gibbed.length ? 'GIBBED' : ''));
-        effects.push({x: n.x, y: n.y, t: now, boom: true, r: R});
-        if (pts) effects.push({x: n.x, y: n.y - R * 0.3, t: now, text: '+' + pts + ' ' + label + (streakBonus ? ' + STREAK' : ''), gib: true});
-    }
-
-    const nadeBtn = document.getElementById('at-nade');
-    function updateNadeButton() {
-        document.getElementById('at-nade-n').textContent = nades;
-        nadeBtn.classList.toggle('armed', armed);
-    }
-    nadeBtn.addEventListener('pointerdown', (e) => { e.stopPropagation(); if (state === 'play' && nades > 0) { armed = !armed; updateNadeButton(); } });
-
-    function shoot(px, py) {
-        if (state !== 'play') return;
-        const now = ms();
-        shots++;
-        // the newest target on top is hit first
-        for (let i = targets.length - 1; i >= 0; i--) {
-            const s = shape(targets[i], now);
-            const dh = Math.hypot(px - s.head.x, py - s.head.y) <= s.head.r * 1.1;
-            const db = px >= s.body.x && px <= s.body.x + s.body.w && py >= s.body.y && py <= s.body.y + s.body.h;
-            if (!dh && !db) continue;
-            const tg = targets.splice(i, 1)[0];
-            hits++;
-            if (dh) heads++;
-            events += dh ? 's' : 'h';
-            reactions.push(Math.round(now - tg.born));
-            let pts = dh ? RULES.headshot : RULES.hit;
-            streak++;
-            if (streak % RULES.streak === 0) pts += RULES.streakBonus;
-            score += pts;
-            if (dh) { shake = 6; sayHeadshot(); } else pistol();
-            // "+30 HEADSHOT + STREAK": the bonus is named, so a 30 is not taken for a special headshot
-            effects.push({x: px, y: py, t: now, text: '+' + pts + (dh ? ' HEADSHOT' : '') + (streak % RULES.streak === 0 ? (dh ? ' + STREAK' : ' STREAK') : ''), hs: dh});
-            feed.unshift({t: now, hs: dh, team: tg.team, streak});
-            feed.length = Math.min(feed.length, 5);
-            return;
-        }
-        events += 'm';
-        streak = 0;
-        effects.push({x: px, y: py, t: now, miss: true});
-    }
-
-    const pos = (e) => {
-        const r = canvas.getBoundingClientRect();
-        return [(e.clientX - r.left) * W / r.width, (e.clientY - r.top) * H / r.height];
-    };
-    canvas.addEventListener('pointermove', (e) => { if (e.pointerType === 'mouse') mouse = pos(e); });
-    canvas.addEventListener('pointerleave', () => { mouse = null; });
-    canvas.addEventListener('pointerdown', (e) => {
-        e.preventDefault();
-        if (e.pointerType !== 'mouse') touched = true;          // a touch or a pen: the round won't count (server)
-        if (e.button === 2 || armed) throwNade(...pos(e)); else shoot(...pos(e));
-    });
-    canvas.addEventListener('contextmenu', (e) => e.preventDefault());
-    document.addEventListener('keydown', (e) => {
-        if ((e.key === 'g' || e.key === 'G') && state === 'play' && mouse) throwNade(...mouse);
-    });
-
-    // --- drawing -----------------------------------------------------------
-    function drawBg() {
-        if (bg && bg.complete && bg.naturalWidth) {
-            const s = Math.max(W / bg.naturalWidth, H / bg.naturalHeight);
-            const w = bg.naturalWidth * s, h = bg.naturalHeight * s;
-            ctx.drawImage(bg, (W - w) / 2, (H - h) / 2, w, h);
-        } else {
-            ctx.fillStyle = '#18181b'; ctx.fillRect(0, 0, W, H);
-        }
-        ctx.fillStyle = 'rgba(0,0,0,.35)'; ctx.fillRect(0, 0, W, H);
-    }
-
-    function drawTarget(tg, t) {
-        const s = shape(tg, t);
-        const left = 1 - (t - tg.born) / tg.life;
-        const main = tg.team === 'CLA' ? '#dc2626' : '#2563eb', dark = tg.team === 'CLA' ? '#7f1d1d' : '#172554';
-        ctx.save();
-        ctx.shadowColor = 'rgba(0,0,0,.6)'; ctx.shadowBlur = 8;
-        ctx.fillStyle = main; ctx.strokeStyle = dark; ctx.lineWidth = 2;
-        ctx.beginPath(); ctx.roundRect(s.body.x, s.body.y, s.body.w, s.body.h, s.body.w * 0.25); ctx.fill(); ctx.stroke();
-        ctx.beginPath(); ctx.arc(s.head.x, s.head.y, s.head.r, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
-        ctx.restore();
-        // eyes slit, so the head reads as a head
-        ctx.fillStyle = 'rgba(0,0,0,.55)';
-        ctx.fillRect(s.head.x - s.head.r * 0.6, s.head.y - s.head.r * 0.15, s.head.r * 1.2, s.head.r * 0.25);
-        // time left
-        ctx.fillStyle = 'rgba(0,0,0,.5)'; ctx.fillRect(s.body.x, s.body.y + s.body.h + 4, s.body.w, 4);
-        ctx.fillStyle = left > 0.35 ? '#fde047' : '#f87171'; ctx.fillRect(s.body.x, s.body.y + s.body.h + 4, s.body.w * Math.max(0, left), 4);
-    }
-
-    function drawHud(t) {
-        const left = Math.max(0, RULES.seconds - t / 1000);
-        ctx.font = '800 ' + Math.round(H * 0.07) + 'px ui-monospace, monospace';
-        ctx.fillStyle = left <= 10 ? '#f87171' : '#fff';
-        ctx.textAlign = 'left'; ctx.textBaseline = 'top';
-        ctx.fillText(left.toFixed(1), W * 0.025, H * 0.03);
-        ctx.font = '700 ' + Math.round(H * 0.035) + 'px ui-monospace, monospace';
-        ctx.fillStyle = '#facc15';
-        ctx.fillText(score + ' pts', W * 0.025, H * 0.115);
-        ctx.fillStyle = '#d4d4d8';
-        const acc = shots ? Math.round(100 * hits / shots) : 100;
-        ctx.fillText(acc + '% · ' + heads + ' hs' + (gibs ? ' · ' + gibs + (gibs === 1 ? ' gib' : ' gibs') : '') + (streak >= RULES.streak ? '  🔥' + streak : ''), W * 0.025, H * 0.165);
-        // grenades left, bottom right (on touch screens the button shows them)
-        const ns = H * 0.06;
-        for (let i = 0; i < RULES.grenades; i++) {
-            ctx.globalAlpha = i < nades ? 1 : 0.2;
-            if (ICONS.nade.complete) ctx.drawImage(ICONS.nade, W * 0.975 - (i + 1) * ns * 1.1, H * 0.92 - ns, ns, ns);
-        }
-        ctx.globalAlpha = 1;
-        // kill feed, top right
-        ctx.textAlign = 'right';
-        ctx.font = '600 ' + Math.round(H * 0.03) + 'px ui-monospace, monospace';
-        feed.forEach((f, i) => {
-            const a = Math.max(0, 1 - (t - f.t) / 4000);
-            if (!a) return;
-            ctx.globalAlpha = a;
-            const y = H * 0.04 + i * H * 0.05, size = H * 0.035;
-            ctx.fillStyle = f.team === 'CLA' ? '#f87171' : '#60a5fa';
-            const victim = f.team + ' bot';
-            ctx.fillText(victim, W * 0.975, y);
-            const vw = ctx.measureText(victim).width;
-            const icon = f.gib ? ICONS.gib : (f.hs ? ICONS.hs : ICONS.gun);
-            if (icon.complete) ctx.drawImage(icon, W * 0.975 - vw - size * 1.25, y - size * 0.05, size, size);
-            ctx.fillStyle = '#fff';
-            ctx.fillText('you', W * 0.975 - vw - size * 1.5, y);
-            ctx.globalAlpha = 1;
-        });
-        ctx.textAlign = 'left';
-        ctx.font = '600 ' + Math.round(H * 0.025) + 'px ui-monospace, monospace';
-        ctx.fillStyle = 'rgba(255,255,255,.55)';
-        ctx.fillText(bgName, W * 0.025, H * 0.94);
-    }
-
-    function drawEffects(t) {
-        effects = effects.filter(e => t - e.t < 700);
-        // grenades in the air: an arc to where they land, then the bang
-        flying = flying.filter(n => {
-            const k = (t - n.t) / FUSE;
-            if (k >= 1) { explode(n, t); return false; }
-            const x = n.x0 + (n.x - n.x0) * k, y = n.y0 + (n.y - n.y0) * k - Math.sin(k * Math.PI) * H * 0.25;
-            const ns = H * 0.05;
-            if (ICONS.nade.complete) { ctx.save(); ctx.translate(x, y); ctx.rotate(k * 9); ctx.drawImage(ICONS.nade, -ns / 2, -ns / 2, ns, ns); ctx.restore(); }
-            ctx.strokeStyle = 'rgba(249,115,22,.5)'; ctx.setLineDash([4, 4]); ctx.lineWidth = 1.5;
-            ctx.beginPath(); ctx.arc(n.x, n.y, BLAST(), 0, Math.PI * 2); ctx.stroke(); ctx.setLineDash([]);
-            return true;
-        });
-        effects.forEach(e => {
-            const a = 1 - (t - e.t) / 700;
-            ctx.globalAlpha = a;
-            if (e.boom) {
-                const g = ctx.createRadialGradient(e.x, e.y, 0, e.x, e.y, e.r * (0.6 + 0.4 * (1 - a)));
-                g.addColorStop(0, 'rgba(255,240,180,' + a + ')');
-                g.addColorStop(0.4, 'rgba(249,115,22,' + a * 0.8 + ')');
-                g.addColorStop(1, 'rgba(120,30,0,0)');
-                ctx.fillStyle = g;
-                ctx.beginPath(); ctx.arc(e.x, e.y, e.r * (0.6 + 0.4 * (1 - a)), 0, Math.PI * 2); ctx.fill();
-            } else if (e.miss) {
-                ctx.strokeStyle = 'rgba(255,255,255,.6)'; ctx.lineWidth = 1.5;
-                ctx.beginPath(); ctx.arc(e.x, e.y, 4 + (1 - a) * 6, 0, Math.PI * 2); ctx.stroke();
-            } else {
-                // hit marker and the points
-                ctx.strokeStyle = e.hs ? '#facc15' : '#fff'; ctx.lineWidth = 2.5;
-                if (e.gib) ctx.strokeStyle = 'rgba(0,0,0,0)';
-                const s = 7 + (1 - a) * 5, g = 4;
-                [[-1, -1], [1, -1], [-1, 1], [1, 1]].forEach(([dx, dy]) => {
-                    ctx.beginPath(); ctx.moveTo(e.x + dx * g, e.y + dy * g); ctx.lineTo(e.x + dx * (g + s), e.y + dy * (g + s)); ctx.stroke();
-                });
-                ctx.font = '800 ' + Math.round(H * (e.hs || e.gib ? 0.04 : 0.032)) + 'px ui-monospace, monospace';
-                ctx.textAlign = 'center';
-                ctx.fillStyle = e.gib ? '#fb923c' : (e.hs ? '#facc15' : '#fff');
-                ctx.fillText(e.text, e.x, e.y - 18 - (1 - a) * 30);
-                ctx.textAlign = 'left';
-            }
-            ctx.globalAlpha = 1;
-        });
-    }
-
-    function drawCrosshair() {
-        if (!mouse) return;
-        const [x, y] = mouse;
-        ctx.strokeStyle = armed ? '#f97316' : '#4ade80'; ctx.lineWidth = 2;
-        [[0, -1], [0, 1], [-1, 0], [1, 0]].forEach(([dx, dy]) => {
-            ctx.beginPath(); ctx.moveTo(x + dx * 5, y + dy * 5); ctx.lineTo(x + dx * 14, y + dy * 14); ctx.stroke();
-        });
-    }
-
-    function frame() {
-        const t = ms();
-        ctx.save();
-        if (shake > 0) { ctx.translate((Math.random() - .5) * shake, (Math.random() - .5) * shake); shake *= 0.85; if (shake < .5) shake = 0; }
-        drawBg();
-        if (state === 'play') {
-            // spawn on the seed's schedule: faster towards the end
-            while (t >= nextSpawn && t < RULES.seconds * 1000) {
-                if (targets.length < MAX_ALIVE) spawn(nextSpawn);
-                nextSpawn += 800 - 400 * Math.min(1, nextSpawn / (RULES.seconds * 1000));
-            }
-            targets = targets.filter(tg => {
-                if (t - tg.born < tg.life || t >= RULES.seconds * 1000) return true;
-                events += 'e';
-                streak = 0;
-                return false;
-            });
-            targets.forEach(tg => drawTarget(tg, t));
-            drawEffects(t);
-            drawHud(t);
-            if (t >= RULES.seconds * 1000 && !flying.length) end();
-        }
-        ctx.restore();
-        if (state === 'play' || state === 'idle') drawCrosshair();
-        requestAnimationFrame(frame);
-    }
-    requestAnimationFrame(frame);
-
-    // --- start / end ---------------------------------------------------------
-    const startBox = document.getElementById('at-start');
-    const endBox = document.getElementById('at-end');
-    const post = (url, body) => fetch(url, {
-        method: 'POST', headers: {'Content-Type': 'application/json', Accept: 'application/json', 'X-CSRF-Token': CSRF},
-        body: JSON.stringify(body || {}),
-    });
-
-    async function begin(btn) {
-        if (!gate()) return;
-        btn.disabled = true;
-        try { audio = audio || new (window.AudioContext || window.webkitAudioContext)(); audio.resume(); loadSounds(); } catch (e) {}
-        try {
-            const res = await post('/play/start');
-            if (!res.ok) throw new Error('HTTP ' + res.status);
-            const data = await res.json();
-            token = data.token;
-            rnd = mulberry32(data.seed);
-        } catch (e) {
-            btn.disabled = false;
-            btn.textContent = 'TRY AGAIN';
-            return;
-        }
-        nextMap();
-        targets = []; effects = []; feed = [];
-        events = ''; reactions = []; score = streak = hits = shots = heads = 0; touched = false;
-        nades = RULES.grenades; flying = []; gibs = gibPoints = 0; armed = false;
-        updateNadeButton();
-        startBox.hidden = true; endBox.hidden = true;
-        t0 = performance.now(); nextSpawn = 400;
-        document.getElementById('at').classList.add('at-playing');
-        state = 'play';
-    }
-
-    // where the points came from: "19 headshots × 20 = 380 · 8 body hits × 10 = 80 · streak bonus +110"
-    function breakdown() {
-        const body = hits - heads;
-        const bonus = score - heads * RULES.headshot - body * RULES.hit - gibPoints;
-        const parts = [];
-        if (heads) parts.push('<b>' + heads + '</b> headshot' + (heads === 1 ? '' : 's') + ' × ' + RULES.headshot + ' = ' + heads * RULES.headshot);
-        if (body) parts.push('<b>' + body + '</b> body hit' + (body === 1 ? '' : 's') + ' × ' + RULES.hit + ' = ' + body * RULES.hit);
-        if (gibs) parts.push('<b>' + gibs + '</b> gib' + (gibs === 1 ? '' : 's') + ' = ' + gibPoints);
-        if (bonus) parts.push('streak bonus <b>+' + bonus + '</b>');
-        return parts.length ? '<p class="at-break">' + parts.join(' · ') + '</p>' : '';
-    }
-
-    async function end() {
-        state = 'over';
-        document.getElementById('at').classList.remove('at-playing');
-        targets = [];
-        const acc = shots ? Math.round(100 * hits / shots) : 0;
-        const avg = reactions.length ? Math.round(reactions.reduce((a, b) => a + b, 0) / reactions.length) : null;
-        endBox.innerHTML = '<h2>TIME!</h2><div class="at-score">' + score + '</div>' +
-            '<div class="at-result">' +
-                '<div class="hs"><b>' + heads + '</b><span>headshots</span></div>' +
-                '<div class="gib"><b>' + gibs + '</b><span>gibs</span></div>' +
-                '<div><b>' + hits + '</b><span>shots hit</span></div>' +
-                '<div><b>' + acc + '%</b><span>accuracy</span></div>' +
-                '<div><b>' + (avg ?? '–') + (avg ? ' ms' : '') + '</b><span>reaction</span></div>' +
-            '</div>' + breakdown() + '<p class="at-note js-at-rank">saving&hellip;</p>' +
-            '<button type="button" class="at-btn" id="at-again">PLAY AGAIN</button>';
-        endBox.hidden = false;
-        const again = document.getElementById('at-again');
-        again.addEventListener('click', () => begin(again));
-        const note = endBox.querySelector('.js-at-rank');
-        try {
-            // how the round was played, checked and kept by the server: mouse only, the fixed size, zoom for reference
-            const r = canvas.getBoundingClientRect();
-            const setup = {input: touched ? 'touch' : 'mouse', width: Math.round(r.width), height: Math.round(r.height),
-                dpr: window.devicePixelRatio || 1, zoom: window.outerWidth && window.innerWidth ? window.outerWidth / window.innerWidth : null};
-            const res = await post('/play/finish', {token, events, reactions, setup});
-            const data = await res.json();
-            if (!res.ok) { note.textContent = data.error || 'Not saved.'; return; }
-            if (data.player) {
-                note.innerHTML = 'This week you are <b>#' + data.rank + '</b> · all time <b>#' + data.allTimeRank + '</b> · your best ever: <b>' + data.best + '</b>'
-                    + (data.allTimeRank <= 10 ? ' · <a href="/players/hall_of_fame/aim-trainer">Hall of Fame</a>' : '');
-            } else {
-                note.textContent = 'Guest round: not on the board. Play on a cubeLadder server once to get on it.';
-            }
-            board(document.getElementById('at-week'), data.week || []);
-        } catch (e) {
-            note.textContent = 'Could not save this round.';
-        }
-    }
-
-    const go = document.getElementById('at-go');
-    go.addEventListener('click', () => begin(go));
-    document.addEventListener('keydown', (e) => {
-        if ((e.key === 'Enter' || e.key === ' ') && state !== 'play' && document.activeElement?.tagName !== 'INPUT') {
-            e.preventDefault();
-            const btn = state === 'idle' ? go : document.getElementById('at-again');
-            if (btn && !btn.disabled) begin(btn);
-        }
-    });
-})();
+<script src="https://cdnjs.cloudflare.com/ajax/libs/pako/2.1.0/pako.min.js"></script>
+<script type="importmap">
+{ "imports": {
+  "three": "https://unpkg.com/three@0.170.0/build/three.module.js",
+  "three/addons/": "https://unpkg.com/three@0.170.0/examples/jsm/"
+} }
 </script>
-<?php $this->end(); ?>
+</head>
+<body>
+<canvas id="view"></canvas>
+
+<div id="scope" hidden></div>
+<div id="hud" hidden>
+  <div id="bar"></div>
+  <div id="top">
+    <div class="pill" id="timer"><small>Time</small><b>0:45</b></div>
+    <div class="pill" id="score"><small>Points</small><b>0</b></div>
+    <div class="pill" id="acc"><small>Accuracy</small><b>&ndash;</b></div>
+  </div>
+  <div id="streak"></div>
+  <canvas id="xhair" width="192" height="192"></canvas>
+  <svg id="hit" viewBox="0 0 44 44" fill="none" stroke="#fff" stroke-width="2.4" stroke-linecap="round"><path d="M6 6l9 9M38 6l-9 9M6 38l9-9M38 38l-9-9"/></svg>
+  <div id="feed"></div>
+  <div id="count" hidden></div>
+  <div id="nades"></div>
+  <div id="ammo"><b>30</b><span> / 30</span><small></small></div>
+  <div id="rawnote"></div>
+</div>
+
+<!-- menu -->
+<div class="ov" id="menu"><div class="card">
+  <div class="head">
+    <div><div class="kicker">cubeLadder &middot; <?= h(AimTrainer::MAP) ?></div><h1>Aim <em>trainer</em></h1></div>
+    <a class="home" href="/">&#8592; Home</a>
+  </div>
+  <div class="muted" style="margin-top:6px"><?= AimTrainer::ROUND_SECONDS ?> seconds in first person, as in AssaultCube: the crosshair stays in the middle and your mouse turns the view &ndash;
+    with your own AC sensitivity. Players come up near and far, some stand, some strafe. Desktop with a mouse. Just for fun &ndash; not part of the ladder.</div>
+
+  <div class="cols">
+    <div>
+      <h3>Weapon</h3>
+      <div class="weapons" id="weapons">
+        <button type="button" data-weapon="smg"><b>Submachine gun</b><small>A-ARD/10 &middot; automatic, <?= AimTrainer::WEAPONS['smg']['mag'] ?> rounds &middot; <?= (int)ceil(AimTrainer::HEALTH / AimTrainer::WEAPONS['smg']['damage']) ?> hits kill, as in the game &middot; short bursts spread less</small></button>
+        <button type="button" data-weapon="sniper"><b>Sniper rifle</b><small>AD-81 &middot; <?= AimTrainer::WEAPONS['sniper']['mag'] ?> rounds, scope on right click &middot; a headshot kills, the body takes two</small></button>
+      </div>
+
+      <div class="box">
+        <h3>Your mouse <small>as in AssaultCube</small></h3>
+        <div class="fields">
+          <label>AC sensitivity<input type="number" id="sens" min="0.1" max="100" step="0.01"></label>
+          <label>Mouse DPI<input type="number" id="dpi" min="100" max="32000" step="50"></label>
+          <label>Field of view <span class="v" id="fovv"></span><input type="range" id="fov" min="75" max="120" step="1"></label>
+        </div>
+        <div class="cm">That is <b id="cm">&ndash;</b> cm of mouse way for a full turn. <span id="rawstate"></span></div>
+        <div class="muted" style="margin-top:6px">Type <kbd>/sensitivity</kbd> in AssaultCube to see your value (default 3). The trainer turns exactly as far per mouse step as the game does;
+          the scope halves it, as AC's default.</div>
+      </div>
+
+      <div class="box">
+        <h3>Crosshair</h3>
+        <div class="xh">
+          <canvas id="xprev" width="192" height="192"></canvas>
+          <div class="fields">
+            <label>Style<select id="xstyle"><option value="cross">Cross</option><option value="ac">AssaultCube</option><option value="dot">Dot</option><option value="t">T shape</option></select></label>
+            <label>Colour<input type="color" id="xcolor"></label>
+            <label>Outline<select id="xoutline"><option value="1">on</option><option value="0">off</option></select></label>
+            <label>Size <span class="v" id="xsizev"></span><input type="range" id="xsize" min="2" max="30" step="1"></label>
+            <label>Gap <span class="v" id="xgapv"></span><input type="range" id="xgap" min="0" max="16" step="1"></label>
+            <label>Thickness <span class="v" id="xthickv"></span><input type="range" id="xthick" min="1" max="8" step="1"></label>
+          </div>
+        </div>
+      </div>
+
+      <div class="keys"><kbd>Left mouse</kbd> fire &nbsp; <kbd>Right mouse</kbd> scope (sniper) &nbsp; <kbd>G</kbd> or <kbd>middle mouse</kbd> grenade &nbsp; <kbd>R</kbd> reload &nbsp; <kbd>Esc</kbd> pause</div>
+      <button class="go" id="play" type="button" disabled>LOADING&hellip;</button>
+      <div class="muted" style="margin-top:8px" id="who">
+        <?= $authPlayer
+            ? 'You play as <b style="color:#e9ecf2">' . h($authPlayer->name) . '</b>: your best round goes on the boards.'
+            : 'You play as a guest: your score counts only for you.' ?>
+      </div>
+    </div>
+
+    <div>
+      <?php if (!$authPlayer && $linkCode): ?>
+      <!-- not recognised: prove who you are with a code in the game chat (PlayerLink); the page waits for it -->
+      <div class="box" style="margin-top:0;margin-bottom:14px">
+        <h3>Get on the board <small>playing as guest</small></h3>
+        <div class="muted">Say this in the chat of any game on a cubeLadder server:</div>
+        <div class="code"><?= h($linkCode) ?></div>
+        <div class="muted">The servers' logs are read every 10 minutes; this page recognises you by itself. The code is valid for <?= \App\Service\PlayerLink::VALID_HOURS ?> hours.</div>
+      </div>
+      <?php endif; ?>
+      <h3>This week <small>resets Monday 00:00 UTC</small></h3>
+      <div id="week"></div>
+      <h3 style="margin-top:18px">All time <small>the top 10 are in the <a href="/players/hall_of_fame/aim-trainer" style="color:#7fb0ff">Hall of Fame</a></small></h3>
+      <div id="all"></div>
+      <div class="box">
+        <h3>Points</h3>
+        <div class="muted" style="color:#c9cfdb">
+          SMG hit <b><?= AimTrainer::POINTS_SMG_HIT ?></b> &middot; sniper body <b><?= AimTrainer::POINTS_SNIPER_BODY ?></b> &middot; sniper headshot <b><?= AimTrainer::POINTS_SNIPER_HEAD ?></b><br>
+          every kill <b>+<?= AimTrainer::POINTS_KILL ?></b> &middot; grenade gib <b><?= AimTrainer::POINTS_GIB ?></b>, each more with the same grenade <b>+<?= AimTrainer::POINTS_MULTI_GIB ?></b><br>
+          <?= AimTrainer::STREAK ?> in a row without one getting away <b>+<?= AimTrainer::POINTS_STREAK ?></b> &middot; <?= AimTrainer::GRENADES ?> grenades a round
+        </div>
+        <div class="muted" style="margin-top:6px">A target stays <?= number_format(AimTrainer::LIFE_MS / 1000, 1) ?> seconds. The server replays every round from its shots; the score is its own.</div>
+      </div>
+    </div>
+  </div>
+</div></div>
+
+<!-- pause -->
+<div class="ov" id="pause" hidden><div class="card" style="width:min(460px,calc(100vw - 28px));text-align:center">
+  <h1>Paused</h1>
+  <div class="muted" style="margin-top:6px">The clock keeps running.</div>
+  <button class="go" id="resume" type="button">&#9654; Continue</button>
+  <div class="muted" style="margin-top:6px">or click anywhere &middot; Enter</div>
+  <div class="row" style="justify-content:center"><button class="sec" id="giveup" type="button">Give up</button></div>
+  <div class="muted err" id="pausemsg"></div>
+</div></div>
+
+<!-- result -->
+<div class="ov" id="result" hidden><div class="card" style="width:min(720px,calc(100vw - 28px))">
+  <div id="resbody"></div>
+  <div class="row"><button class="go" id="again" type="button">PLAY AGAIN</button><button class="sec" id="tomenu" type="button">Settings &amp; boards</button><a class="home" href="/">&#8592; Home</a></div>
+</div></div>
+
+<script type="module">
+import * as THREE from "three";
+import { loadMap } from "/map3d/cgz.js";
+import { Viewer } from "/map3d/viewer.js";
+import { Walker } from "/map3d/walk.js";
+import { GameKit, crosshairImage } from "/map3d/game.js";
+import { raycube, hitTarget } from "/map3d/aim3d.js";
+import { Crowd, layout, placeAt, STAND, LOOK } from "/map3d/trainer.js";
+
+const RULES = <?= json_encode($rules) ?>;
+const ME = <?= json_encode($authPlayer?->id) ?>;
+const CSRF = document.querySelector('meta[name="csrfToken"]').content;
+const $ = (id) => document.getElementById(id);
+const esc = (s) => String(s ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
+const flagEmoji = (iso) => iso && iso.length === 2 ? String.fromCodePoint(...[...iso.toUpperCase()].map((c) => c.charCodeAt(0) + 0x1F1E6 - 65)) : "";
+const post = async (path, data) => (await fetch(path, { method: "POST", headers: { "Content-Type": "application/json", Accept: "application/json", "X-CSRF-Token": CSRF }, body: JSON.stringify(data) })).json();
+const P = RULES.points;
+// AC's numbers the server does not need (server.h guns[], weapon.cpp): spread, and how the view kicks up
+const GUN = {
+  smg: { model: "subgun", sound: "weapon/sub", reloadSound: "weapon/sub_reload", recoilincrease: 5, recoilbase: 25, maxrecoil: 50, backfade: 188,
+    spread: (shots) => (shots > 2 ? 70 : 45 + (shots > 0 ? (shots === 1 ? 5 : 10) : 0)) },
+  sniper: { model: "sniper", sound: "weapon/sniper", reloadSound: "weapon/sniper_reload", recoilincrease: 10, recoilbase: 85, maxrecoil: 85, backfade: 100,
+    spread: (shots, scoped) => (scoped ? 1 : 50) },
+};
+const SCOPE_FOV = 50, SCOPE_SENS = 0.5;   // AC's defaults: scopefov 50, scopesensscale 0.5
+const NADE_RADIUS = 7.5, NADE_SPEED = 46; // cubes: who stands this close to the bang is gibbed; the throw's speed
+
+// ---- settings (kept in this browser) --------------------------------------------
+// the default crosshair is a cyan cross with an outline: it reads on the lawn, the yellow houses and the sky alike
+const DEFAULTS = { weapon: "smg", sens: 3, dpi: 800, fov: 90, xstyle: "cross", xcolor: "#00e5ff", xoutline: 1, xsize: 10, xgap: 4, xthick: 2 };
+let S = { ...DEFAULTS };
+try { S = { ...DEFAULTS, ...JSON.parse(localStorage.getItem("aim.settings") || "{}") }; } catch {}
+const save = () => { try { localStorage.setItem("aim.settings", JSON.stringify(S)); } catch {} };
+const num = (v, min, max, d) => { const n = Number(v); return Number.isFinite(n) ? Math.max(min, Math.min(max, n)) : d; };
+/** cm of mouse way for a full turn: 360 / (sensitivity / 33) counts, at DPI counts an inch */
+const cm360 = () => 30175.2 / (S.sens * S.dpi);
+
+let acCross = null;
+crosshairImage().then((src) => { const i = new Image(); i.onload = () => { acCross = i; drawCrosshairs(); }; i.src = src; });
+function drawCrosshair(canvas) {
+  const g = canvas.getContext("2d"), W = canvas.width, c = W / 2, k = W / 96; // drawn at 2x for sharp lines
+  g.clearRect(0, 0, W, W);
+  if (S.xstyle === "ac") { if (acCross) g.drawImage(acCross, c - 16 * k, c - 16 * k, 32 * k, 32 * k); return; }
+  const size = S.xsize * k, gap = S.xgap * k, th = S.xthick * k;
+  const bars = [];
+  if (S.xstyle === "dot") bars.push([c - th, c - th, th * 2, th * 2]);
+  else {
+    bars.push([c - gap - size, c - th / 2, size, th], [c + gap, c - th / 2, size, th], [c - th / 2, c + gap, th, size]);
+    if (S.xstyle === "cross") bars.push([c - th / 2, c - gap - size, th, size]);
+  }
+  if (Number(S.xoutline)) { g.fillStyle = "rgba(0,0,0,.85)"; for (const [x, y, w, h] of bars) g.fillRect(x - k, y - k, w + 2 * k, h + 2 * k); }
+  g.fillStyle = S.xcolor;
+  for (const [x, y, w, h] of bars) g.fillRect(x, y, w, h);
+}
+function drawCrosshairs() { drawCrosshair($("xprev")); drawCrosshair($("xhair")); }
+
+function showSettings() {
+  for (const k of ["sens", "dpi", "fov", "xstyle", "xcolor", "xoutline", "xsize", "xgap", "xthick"]) $(k).value = S[k];
+  $("fovv").textContent = `${S.fov}°`; $("xsizev").textContent = S.xsize; $("xgapv").textContent = S.xgap; $("xthickv").textContent = S.xthick;
+  $("cm").textContent = cm360().toFixed(1);
+  document.querySelectorAll("#weapons button").forEach((b) => b.classList.toggle("on", b.dataset.weapon === S.weapon));
+  for (const k of ["xsize", "xgap", "xthick", "xcolor", "xoutline"]) $(k).closest("label").style.opacity = S.xstyle === "ac" ? 0.4 : 1;
+  drawCrosshairs();
+}
+function readSettings() {
+  S.sens = num($("sens").value, 0.1, 100, DEFAULTS.sens); S.dpi = num($("dpi").value, 100, 32000, DEFAULTS.dpi); S.fov = Math.round(num($("fov").value, 75, 120, 90));
+  S.xstyle = $("xstyle").value; S.xcolor = $("xcolor").value; S.xoutline = Number($("xoutline").value);
+  S.xsize = Number($("xsize").value); S.xgap = Number($("xgap").value); S.xthick = Number($("xthick").value);
+  save(); showSettings();
+}
+for (const k of ["sens", "dpi", "fov", "xstyle", "xcolor", "xoutline", "xsize", "xgap", "xthick"]) $(k).addEventListener(k === "sens" || k === "dpi" ? "change" : "input", readSettings);
+document.querySelectorAll("#weapons button").forEach((b) => b.addEventListener("click", () => { S.weapon = b.dataset.weapon; save(); showSettings(); kit.showGun(false); }));
+
+// ---- boards ----------------------------------------------------------------------
+function board(el, rows) {
+  el.innerHTML = rows.length ? `<table><thead><tr><th class="l">#</th><th class="l">Player</th><th></th><th>Accuracy</th><th>Points</th></tr></thead><tbody>${rows.map((r, i) =>
+    `<tr class="${r.player_id === ME ? "me" : ""}"${r.avg_reaction_ms ? ` title="reaction ${r.avg_reaction_ms} ms · ${r.headshots} headshots · ${r.gibs} gibs"` : ""}>
+      <td class="n">${i + 1}</td><td><a href="/players/view/${esc(r.player_id)}">${esc(r.name)}</a> ${flagEmoji(r.country)}</td>
+      <td class="w">${r.weapon === "sniper" ? "SNIPER" : "SMG"}</td><td class="c">${r.accuracy}%</td><td class="s">${r.score}</td></tr>`).join("")}</tbody></table>`
+    : `<p class="empty">Nobody yet &ndash; the 3D trainer starts with empty boards. Be the first.</p>`;
+}
+board($("week"), <?= json_encode($week) ?>);
+board($("all"), <?= json_encode($allTime) ?>);
+
+// ---- the world -------------------------------------------------------------------
+const viewer = new Viewer($("view"));
+viewer.setGameView(true);
+viewer.controls.enabled = false;
+const walker = new Walker(viewer);
+walker.rawMouse = true;
+const kit = new GameKit(viewer);
+const crowd = new Crowd(viewer.scene);
+let map = null, run = null, touched = false, feet = 0;
+window.addEventListener("touchstart", () => { touched = true; }, { passive: true });
+
+(async () => {
+  try {
+    map = await loadMap(`/map3d/maps/${RULES.map}.cgz`);
+    viewer.setMap(map);
+    // behind the menu: the view the round starts with
+    viewer.setWalkView(true);
+    // the lawn is flat: its height under the standing point is every target's (a heightfield cube: floor - vdelta / 4)
+    const cell = (Math.floor(STAND.y) << map.sfactor) + Math.floor(STAND.x);
+    feet = map.cubes.floor[cell] - (map.cubes.type[cell] === 2 ? map.cubes.vdelta[cell] / 4 : 0);
+    crowd.floor = feet;
+    viewer.camera.position.set(STAND.x, feet + 4.5, STAND.y);
+    viewer.camera.lookAt(LOOK.x, feet + 6, LOOK.y);
+    await Promise.all([viewer.texturesReady, crowd.ready]);
+    $("play").disabled = false; $("play").textContent = "START";
+  } catch (e) { $("play").textContent = "The map did not load. Reload the page."; console.error(e); }
+})();
+
+// ---- a round ---------------------------------------------------------------------
+async function startRound() {
+  if (!map || run) return;
+  readSettings();
+  $("play").disabled = true;
+  let r;
+  try { r = await post("/play/start", { weapon: S.weapon }); } catch { r = { error: "No connection." }; }
+  $("play").disabled = false;
+  if (!r.token) { $("play").textContent = r.error || "Could not start. Try again."; return; }
+  const w = RULES.weapons[r.weapon];
+  run = { token: r.token, weapon: r.weapon, w, gun: GUN[r.weapon], targets: layout(r.seed, RULES, feet, r.weapon), next: 0, hp: new Map(), ms: 0, phase: "count",
+    countEnd: performance.now() + RULES.countdownMs, shots: [], nades: [], flying: [], nadesLeft: RULES.grenades, lastNade: -1e9,
+    score: 0, streak: 0, fired: 0, hits: 0, heads: 0, kills: 0, gibs: 0, escaped: 0,
+    ammo: w.mag, reloadUntil: 0, lastShot: -1e9, burst: 0, scoped: false, scopedAt: 0 };
+  crowd.clear();
+  $("menu").hidden = true; $("result").hidden = true; $("hud").hidden = false; $("feed").innerHTML = ""; $("streak").textContent = "";
+  walker.fov = S.fov;
+  walker.setSensitivity(S.sens);
+  walker.start(map, { at: STAND, lookAt: LOOK, allowFly: false });
+  walker.player.pitchvel = 0;
+  walker.frozen = true; // you stand: this is about aim
+  await kit.showGun(true, run.gun.model);
+  setScope(false);
+  hud();
+}
+
+function setScope(on) {
+  if (!run) on = false;
+  if (run) { run.scoped = on; run.scopedAt = run.ms; }
+  $("scope").hidden = !on; $("xhair").hidden = on;
+  if (kit.gun) kit.gun.visible = !on && !!run;
+  walker.fov = on ? SCOPE_FOV : S.fov;
+  walker.setSensitivity(S.sens * (on ? SCOPE_SENS : 1));
+  if (walker.active) walker.applyFov();
+}
+
+let trigger = false, click = false;
+document.addEventListener("mousedown", (e) => {
+  if (!run || !walker.locked()) return;
+  if (e.button === 0) { trigger = true; click = true; }
+  if (e.button === 2 && run.weapon === "sniper" && run.phase === "play") setScope(!run.scoped);
+  if (e.button === 1) { e.preventDefault(); throwNade(); }
+});
+document.addEventListener("mouseup", (e) => { if (e.button === 0) trigger = false; });
+document.addEventListener("contextmenu", (e) => { if (run) e.preventDefault(); });
+window.addEventListener("keydown", (e) => {
+  if (!run || run.phase !== "play" || !walker.playing()) return;
+  if (e.code === "KeyR") reload();
+  if (e.code === "KeyG") throwNade();
+});
+
+function reload() {
+  if (run.reloadUntil > run.ms || run.ammo === run.w.mag) return;
+  run.reloadUntil = run.ms + run.w.reload;
+  walker.sounds.play(run.gun.reloadSound);
+  if (run.scoped) setScope(false);
+}
+
+function feed(text, cls = "") {
+  const d = document.createElement("div");
+  d.className = cls; d.textContent = text;
+  $("feed").replaceChildren(d);
+}
+function hitMarker(kill) {
+  const h = $("hit");
+  h.classList.remove("on", "kill"); void h.getBoundingClientRect();
+  h.classList.add("on"); if (kill) h.classList.add("kill");
+}
+function killed(points, label, cls) {
+  run.score += points;
+  if (++run.streak % P.every === 0) { run.score += P.streak; label += `  ·  ${run.streak} in a row +${P.streak}`; }
+  feed(label, cls);
+}
+
+const _dir = new THREE.Vector3(), _euler = new THREE.Euler(0, 0, 0, "YXZ");
+function shoot(p) {
+  const g = run.gun;
+  run.ammo--; run.lastShot = run.ms; run.fired++;
+  run.burst++; // shots of this burst, from 1 (weapon.cpp gun::attack)
+  walker.sounds.play(g.sound); kit.kick();
+  walker.camera.getWorldDirection(_dir);
+  // AC's spread (weapon.cpp attackphysics): a random offset per axis, +-spread/2 per 1000 of distance; the scope settles after a moment
+  const settled = run.scoped && run.ms - run.scopedAt > 250;
+  const sp = g.spread(run.burst, settled), rnd = () => (sp > 1 ? (Math.floor(Math.random() * sp) - sp / 2) / 1000 : 0);
+  const ray0 = { x: _dir.x + rnd(), y: _dir.z + rnd(), z: _dir.y + rnd() }, len = Math.hypot(ray0.x, ray0.y, ray0.z);
+  const ray = { x: ray0.x / len, y: ray0.y / len, z: ray0.z / len }, o = { ...p.o };
+  // recoil (weapon.cpp attackphysics): the view gets an upward push that grows with the burst
+  p.pitchvel = Math.min((run.burst / g.recoilincrease) ** 2 + g.recoilbase / 10, g.maxrecoil / 10);
+  let best = null;
+  for (const [k, hp] of run.hp) {
+    if (hp <= 0) continue;
+    const h = hitTarget(o, ray, placeAt(run.targets[k], run.ms));
+    if (h && (!best || h.dist < best.dist)) best = { ...h, k };
+  }
+  const wall = raycube(map, o, ray), reach = Math.min(best ? best.dist : Infinity, Number.isFinite(wall) ? wall : 400);
+  const end = new THREE.Vector3(o.x + ray.x * reach, o.z + ray.z * reach, o.y + ray.y * reach);
+  crowd.tracer(new THREE.Vector3(o.x + ray.x * 2, o.z - 0.35 + ray.z * 2, o.y + ray.y * 2), end);
+  const t = Math.round(run.ms);
+  if (!best) { run.shots.push([t, -1, 0]); crowd.burst(end, 0x8a8f99, 5, 3); if (run.weapon === "sniper") feed("miss", "bad"); return; }
+  run.shots.push([t, best.k, best.head ? 1 : 0]);
+  run.hits++; run.heads += best.head ? 1 : 0;
+  let hp = run.hp.get(best.k);
+  if (run.weapon === "sniper") { run.score += best.head ? P.sniperHead : P.sniperBody; hp = best.head ? 0 : hp - run.w.damage; }
+  else { run.score += P.smgHit; hp -= run.w.damage; }
+  run.hp.set(best.k, Math.max(0, hp));
+  crowd.burst(end, 0xb3261e, 6, 4);
+  if (hp <= 0) {
+    run.kills++;
+    crowd.kill(best.k, run.ms);
+    walker.sounds.play(best.head && run.weapon === "sniper" ? "misc/headshot" : "player/die1");
+    const pts = (run.weapon === "sniper" ? (best.head ? P.sniperHead : P.sniperBody) : 0) + P.kill;
+    killed(P.kill, best.head && run.weapon === "sniper" ? `HEADSHOT +${pts}` : `+${run.weapon === "sniper" ? pts : P.kill}`, best.head && run.weapon === "sniper" ? "head" : "");
+    hitMarker(true);
+  } else { crowd.hurt(best.k, run.ms); hitMarker(false); if (run.weapon === "sniper") walker.sounds.play("player/pain1"); }
+  if (run.scoped) setScope(false); // AC drops the scope after the shot
+}
+
+function throwNade() {
+  if (!run || run.phase !== "play" || run.nadesLeft <= 0 || run.ms - run.lastNade < 600 || run.ms > RULES.roundMs) return;
+  run.nadesLeft--; run.lastNade = run.ms;
+  walker.sounds.play("weapon/grenade_throw");
+  walker.camera.getWorldDirection(_dir);
+  const from = walker.camera.position.clone().addScaledVector(_dir, 1.5);
+  const vel = _dir.clone().multiplyScalar(NADE_SPEED); vel.y += 7;
+  const rec = [Math.round(run.ms), []];
+  run.nades.push(rec);
+  run.flying.push({ rec, at: run.ms, bang: Math.round(run.ms) + RULES.fuseMs, obj: crowd.grenade(from, vel, run.ms) });
+  hud();
+}
+
+function bang(n) {
+  const at = n.obj.at(n.bang);
+  n.obj.remove();
+  crowd.explosion(at, NADE_RADIUS);
+  walker.sounds.play("weapon/grenade_exp");
+  let multi = 0;
+  for (const [k, hp] of run.hp) {
+    if (hp <= 0) continue;
+    const p = placeAt(run.targets[k], n.bang);
+    if (Math.hypot(p.x - at.x, p.y - at.z, p.feet + 2.5 - at.y) > NADE_RADIUS) continue;
+    run.hp.set(k, 0); n.rec[1].push(k); run.gibs++;
+    crowd.kill(k, run.ms, true);
+    walker.sounds.play("player/gib");
+    const pts = P.gib + (multi++ > 0 ? P.multiGib : 0);
+    killed(pts, multi > 1 ? `${multi} GIBS +${pts}` : `GIB +${pts}`, "gib");
+  }
+}
+
+/** One physics step of the weapon: reload, fire, the view rising and settling (physics.cpp smooth pitch, the weapon's own fade). */
+function weaponStep(p, ms) {
+  if (run.reloadUntil && run.ms >= run.reloadUntil) { run.ammo = run.w.mag; run.reloadUntil = 0; }
+  if (!trigger || run.reloadUntil || run.ammo === 0) run.burst = 0;
+  const want = run.w.auto ? trigger : click;
+  if (want && !run.reloadUntil && run.ammo > 0 && run.ms - run.lastShot >= run.w.delay && run.ms <= RULES.roundMs) { click = false; shoot(p); }
+  else if (want && !run.w.auto && run.ms - run.lastShot >= run.w.delay) click = false; // a click on an empty or reloading rifle is gone
+  if (p.pitchvel) {
+    const fric = 6 / ms * 20, d = p.pitchvel * (ms / 1000) * p.maxspeed;
+    p.pitchvel *= (fric - 3) / fric;
+    if (p.pitchvel < 0.05 && p.pitchvel > 0.001) p.pitchvel -= run.gun.backfade / 100;
+    if (Math.abs(p.pitchvel) < 0.0005) p.pitchvel = 0;
+    _euler.setFromQuaternion(walker.camera.quaternion);
+    _euler.x = Math.max(-1.55, Math.min(1.55, _euler.x + d * Math.PI / 180));
+    walker.camera.quaternion.setFromEuler(_euler);
+  }
+  if (run.ammo === 0 && !run.reloadUntil) reload();
+}
+
+walker.onStep = (p, ms) => {
+  if (!run || run.phase !== "play") return;
+  run.ms += ms;
+  // targets come up on their moment
+  while (run.next < run.targets.length && run.targets[run.next].at <= run.ms && run.targets[run.next].at < RULES.roundMs) {
+    const t = run.targets[run.next++];
+    run.hp.set(t.k, RULES.health);
+    crowd.show(t);
+  }
+  weaponStep(p, ms);
+  for (const n of run.flying) if (!n.done && run.ms >= n.bang) { n.done = true; bang(n); }
+  // a target's time is up: it got away
+  for (const [k, hp] of run.hp) {
+    const t = run.targets[k];
+    if (run.ms >= t.at + RULES.lifeMs) {
+      if (hp > 0 && t.at + RULES.lifeMs <= RULES.roundMs) { run.escaped++; run.streak = 0; }
+      run.hp.delete(k);
+      if (hp > 0) crowd.remove(k);
+    }
+  }
+  const lastBang = run.flying.reduce((m, n) => Math.max(m, n.done ? 0 : n.bang), 0);
+  if (run.ms >= Math.max(RULES.roundMs, lastBang) + 5) finishRound();
+};
+
+viewer.onFrame = (dt) => {
+  kit.update(dt, walker.active ? walker.player : null);
+  if (!run) return;
+  if (run.phase === "count") {
+    const left = run.countEnd - performance.now();
+    $("count").hidden = false;
+    $("count").textContent = left > 0 ? Math.ceil(left / 1000) : "GO!";
+    if (left <= 0) { run.phase = "play"; setTimeout(() => { $("count").hidden = true; }, 600); }
+  }
+  crowd.update(run.ms, walker.player.o);
+  for (const n of run.flying) if (!n.done) n.obj.update(run.ms);
+  hud();
+};
+
+function hud() {
+  if (!run) return;
+  const left = Math.max(0, RULES.roundMs - run.ms), s = Math.ceil(left / 1000);
+  $("timer").firstElementChild.nextElementSibling.textContent = `0:${String(s).padStart(2, "0")}`;
+  $("timer").classList.toggle("low", s <= 5);
+  $("bar").style.transform = `scaleX(${left / RULES.roundMs})`;
+  $("score").lastElementChild.textContent = run.score;
+  $("acc").lastElementChild.textContent = run.fired ? `${Math.round(100 * run.hits / run.fired)}%` : "–";
+  $("streak").textContent = run.streak >= 3 ? `${run.streak} in a row` : "";
+  const a = $("ammo");
+  a.classList.toggle("reload", !!run.reloadUntil);
+  a.firstElementChild.textContent = run.reloadUntil ? "RELOADING" : run.ammo;
+  a.children[1].textContent = run.reloadUntil ? "" : ` / ${run.w.mag}`;
+  a.lastElementChild.textContent = run.w.title;
+  $("nades").innerHTML = Array.from({ length: RULES.grenades }, (_, i) => `<i class="${i < run.nadesLeft ? "" : "used"}"></i>`).join("") + "<span>&nbsp;G</span>";
+  $("rawnote").textContent = walker.locked() ? (walker.rawActive ? "raw mouse input" : "raw mouse input not available in this browser: your system's pointer speed applies") : "";
+}
+
+async function finishRound() {
+  const done = run; run = null; trigger = false;
+  setScope(false);
+  walker.stop(); kit.showGun(false); crowd.clear();
+  $("hud").hidden = true; $("pause").hidden = true; $("count").hidden = true; $("result").hidden = false;
+  $("resbody").innerHTML = `<div class="kicker">Round over</div><div class="big">${done.score}</div><p class="muted">Checking with the server&hellip;</p>`;
+  let r;
+  try {
+    r = await post("/play/finish", { token: done.token, shots: done.shots, nades: done.nades,
+      setup: { input: touched ? "touch" : "mouse", width: innerWidth, height: innerHeight, dpr: devicePixelRatio || 1,
+        zoom: outerWidth && innerWidth ? outerWidth / innerWidth : null, cm360: cm360(), fov: S.fov, raw: walker.rawActive } });
+  } catch { r = { error: "No connection: the round could not be saved." }; }
+  if (r.error || r.score === undefined) {
+    $("resbody").innerHTML = `<div class="kicker">Round over</div><div class="big">${done.score}</div><p class="err">${esc(r.error || "The round could not be saved.")}</p>`;
+    return;
+  }
+  const acc = r.shots ? Math.round(100 * r.hits / r.shots) : 0;
+  const place = r.player
+    ? `This week you are <b>#${r.rank}</b> &middot; all time <b>#${r.allTimeRank}</b> &middot; your best: <b>${r.best}</b>${r.best === r.score ? " &ndash; a new personal best!" : ""}`
+    : "Guest round: not on the board. Say your code in a game on a cubeLadder server to get on it (see Settings &amp; boards).";
+  $("resbody").innerHTML = `<div class="kicker">Round over &middot; ${esc(RULES.weapons[r.weapon].title)}</div><div class="big">${r.score}</div><div class="muted">points</div>
+    <div class="stats">
+      <div><small>Accuracy</small><b>${acc}%</b></div><div><small>Kills</small><b>${r.kills}</b></div>
+      <div><small>${r.weapon === "sniper" ? "Headshots" : "Hits"}</small><b>${r.weapon === "sniper" ? r.headshots : r.hits}</b></div><div><small>Gibs</small><b>${r.gibs}</b></div>
+      <div><small>Got away</small><b>${r.escaped}</b></div><div><small>Shots</small><b>${r.shots}</b></div>
+      <div><small>Reaction</small><b>${r.avg_reaction_ms ? `${r.avg_reaction_ms} ms` : "–"}</b></div><div><small>cm / 360</small><b>${cm360().toFixed(1)}</b></div>
+    </div><p style="margin:14px 0 0">${place}</p>`;
+  if (r.week) board($("week"), r.week);
+  if (r.allTime) board($("all"), r.allTime);
+}
+
+function giveUp() {
+  run = null; trigger = false;
+  setScope(false);
+  walker.stop(); kit.showGun(false); crowd.clear();
+  $("hud").hidden = true; $("pause").hidden = true; $("result").hidden = true; $("menu").hidden = false;
+}
+
+walker.onChange = ({ active, locked, error, waiting }) => {
+  $("pause").hidden = !(active && !locked);
+  $("pausemsg").textContent = error || (waiting ? "Capturing the mouse…" : "");
+  if (active && !locked) $("resume").focus();
+};
+$("pause").addEventListener("click", (e) => { if (e.target.id !== "giveup") walker.resume(); });
+$("giveup").addEventListener("click", (e) => { e.stopPropagation(); giveUp(); });
+$("play").addEventListener("click", startRound);
+$("again").addEventListener("click", () => { $("result").hidden = true; startRound(); });
+$("tomenu").addEventListener("click", () => { $("result").hidden = true; $("menu").hidden = false; });
+
+<?php if (!$authPlayer && $linkCode): ?>
+// guest: wait for the chat code (PlayerLink)
+(function poll() {
+  setTimeout(async () => {
+    try {
+      const r = await (await fetch("/play/link", { headers: { Accept: "application/json" }, cache: "no-store" })).json();
+      if (r.linked) { const reload = () => (run ? setTimeout(reload, 2000) : location.reload()); reload(); return; }
+    } catch {}
+    poll();
+  }, 20000);
+})();
+<?php endif; ?>
+
+showSettings();
+// for tests and the curious
+window.trainer = { viewer, walker, kit, crowd, RULES, get run() { return run; }, get settings() { return S; }, trigger(on) { trigger = on; click = on; }, placeAt };
+</script>
+</body>
+</html>

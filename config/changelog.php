@@ -8,6 +8,19 @@ return [
     'Changelog' => [
         [
             'date' => '2026-12-26',
+            'title' => 'The aim trainer is 3D now',
+            'link' => '/play',
+            'items' => [
+                '**A new aim trainer, built like AssaultCube.** You stand on the lawn of the Barracks on cl_lost in first person: the crosshair stays in the middle and your mouse turns the view. Players come up near and far, some stand, some strafe. A round is 45 seconds.',
+                '**Your own sensitivity.** Type your AssaultCube sensitivity and your mouse DPI: the trainer turns exactly as far per mouse step as the game does, and shows you your cm for a full turn. The field of view is yours to set, 75 to 120.',
+                '**Two weapons, with the game\'s numbers.** The submachine gun: automatic, 30 rounds, 7 hits kill, and it spreads and kicks as in the game, so short bursts are more accurate. The sniper rifle: 5 rounds, scope on right click, a headshot kills and the body takes two. Plus 3 grenades a round (G or the middle mouse button): who stands near the bang is gibbed.',
+                '**Your crosshair.** Cross, dot, T shape or AssaultCube\'s own, with colour, size, gap, thickness and outline. Your settings stay in your browser.',
+                '**The boards start empty.** The old trainer was a different game, so its scores are off the weekly board, the all-time board and the Hall of Fame list. Thanks to the player who wrote down what a real aim trainer needs.',
+                'Desktop with a mouse, as before. The server replays every round from its shots and counts the points itself.',
+            ],
+        ],
+        [
+            'date' => '2026-12-26',
             'title' => 'cubeLadder has a YouTube channel',
             'link' => '/',
             'items' => [

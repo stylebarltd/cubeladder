@@ -8,166 +8,271 @@ use Cake\Datasource\ConnectionManager;
 use DateTimeImmutable;
 
 /**
- * Aim trainer (/play): 40-second rounds of targets on a map screenshot,
- * with 5 grenades.
+ * Aim trainer (/play), 3D since 2026-12-26: ROUND_SECONDS on the lawn of
+ * cl_lost's Barracks, in first person with the crosshair in the middle, as in AssaultCube.
+ * You stand still and look around; players (AC's models) come up at different
+ * distances, some standing, some strafing, each for LIFE_MS. Weapon: the
+ * submachine gun or the sniper rifle, with AC's numbers (server.h guns[]:
+ * rate, magazine, reload, damage; a sniper headshot kills), and GRENADES
+ * grenades. The page is templates/Play/index.php with webroot/map3d/trainer.js.
  *
- * A round starts with a one-time token and a seed (the targets come from
- * the seed, the same in every browser); at the end the page sends the
- * round as events - h hit, s headshot, m missed shot, e target escaped,
- * n grenade exploded followed by a g per target it gibbed - plus the
- * reaction time of every shot that hit. Rounds of an earlier length (the
- * first were 60 s, then 30 s) are kept but not compared: the boards count rounds of
- * ROUND_SECONDS only. The score is computed here from the
- * events (the page's own number is never trusted) and the round is checked
- * for what a human can't do. It stays a game in the browser: the board is
- * "just for fun", apart from the ladder's numbers, and only recognised
- * players (identity) are on it. The week's best round is a weekly
- * achievement (CalculateAchievementsCommand, event_type aim_trainer) and
- * the all-time top 10 is a Hall of Fame category (HallOfFameService 'aim').
+ * The targets are a fixed timeline (spawnTimes(): the same moments for
+ * everyone, faster towards the end); where a target stands and how it moves
+ * comes from the round's seed in the page. The page sends every shot as
+ * [t ms of game time, target index or -1, head 0/1] and every grenade as
+ * [t, [targets it gibbed]]. The server replays the round: a hit counts only on
+ * a target that is up and alive, shots keep the weapon's rate, magazine and
+ * reload, reactions are human, the game clock fits the server's. The score is
+ * computed here, never taken from the page.
  *
- * Fair play (since 2026-10-30): the game is always WIDTH x HEIGHT CSS pixels
- * and played with a mouse only - a touch screen taps the targets directly and
- * a smaller game shortens the mouse paths. The page sends how the round was
- * played (input, size, pixel ratio, browser zoom); rounds not played with a
- * mouse at the fixed size are refused, the rest keep these values for checks.
+ * Rounds of the 2D trainer before (40 s and earlier lengths) stay in the
+ * table but are not compared: the boards count rounds of ROUND_SECONDS only
+ * (Pola, 2026-12-26: the 3D trainer starts with empty boards). It stays a game
+ * in the browser: "just for fun", apart from the ladder's numbers, and only
+ * recognised players (identity) are on the boards. The week's best round is a
+ * weekly achievement (CalculateAchievementsCommand, event_type aim_trainer)
+ * and the all-time top 10 is a Hall of Fame category (HallOfFameService 'aim').
+ *
+ * Fair play: mouse only (a touch screen taps the targets directly). The size
+ * of the window no longer matters - aiming is by angle; it is still recorded,
+ * with the look settings (cm per full turn, field of view, raw mouse input).
  */
 class AimTrainer
 {
-    public const ROUND_SECONDS = 40;
-    /** The game's fixed size in CSS pixels (templates/Play/index.php) */
-    public const WIDTH = 1280;
-    public const HEIGHT = 720;
-    /** Points: body hit, headshot, bonus for every 5 hits in a row */
-    public const POINTS_HIT = 10;
-    public const POINTS_HEADSHOT = 20;
+    public const ROUND_SECONDS = 45;
+    public const ROUND_MS = self::ROUND_SECONDS * 1000;
+    public const COUNTDOWN_MS = 3000;
+    public const MAP = 'cl_lost';
+    /** Weapons, server.h guns[]: ms between shots, magazine, reload ms, damage; 'auto' fires while the button is held */
+    public const WEAPONS = [
+        'smg' => ['title' => 'Submachine gun', 'delay' => 80, 'mag' => 30, 'reload' => 1650, 'damage' => 16, 'auto' => true],
+        'sniper' => ['title' => 'Sniper rifle', 'delay' => 1500, 'mag' => 5, 'reload' => 1950, 'damage' => 82, 'auto' => false],
+    ];
+    public const HEALTH = 100;
+    /** Targets: the first gaps between two spawns, how much shorter each next gap is, the shortest; how long a target stays */
+    public const SPAWN_FIRST_MS = 1150;
+    public const SPAWN_STEP_MS = 14;
+    public const SPAWN_MIN_MS = 620;
+    public const LIFE_MS = 3200;
+    /** Points: a hit with the SMG, a sniper body hit, a sniper headshot, every kill, every STREAK kills without a target getting away */
+    public const POINTS_SMG_HIT = 2;
+    public const POINTS_SNIPER_BODY = 12;
+    public const POINTS_SNIPER_HEAD = 30;
+    public const POINTS_KILL = 10;
     public const POINTS_STREAK = 10;
     public const STREAK = 5;
-    /** Grenades per round; a gib, and the bonus for every further gib of the same grenade */
-    public const GRENADES = 5;
+    /** Grenades per round (AC: three in the pocket), ms from throw to bang, a gib and the bonus for every further gib of the same grenade */
+    public const GRENADES = 3;
+    public const NADE_FUSE_MS = 1000;
     public const POINTS_GIB = 15;
     public const POINTS_MULTI_GIB = 10;
-    /** Targets on screen at once (so a grenade gibs at most this many) */
-    public const MAX_ALIVE = 4;
-    /** More targets than the spawn schedule can make in a round */
-    public const MAX_TARGETS = 90;
-    /** Reaction time of one hit (ms): faster than a human / slower than a target lives.
-     *  A few lucky ones under MIN_REACTION happen (firing where a target pops up):
-     *  up to LUCKY_HITS + 10 % of the hits */
+    /** Reaction (ms from a target coming up to the first hit on it): a few lucky ones under
+     *  MIN_REACTION happen (firing where a target pops up): up to LUCKY_HITS + 10 % of the targets hit */
     public const MIN_REACTION = 100;
     public const LUCKY_HITS = 3;
-    public const MAX_REACTION = 2500;
     /** Average reaction faster than this is not a human */
     public const MIN_AVG_REACTION = 180;
+    /** ms of slack for the page's clock (rate, reload, a target's last moment) */
+    private const SLACK_MS = 25;
     /** A started round can be finished this long */
     private const TOKEN_TTL = 900;
 
-    /** New round: token + seed */
-    public function start(?string $playerId): array
+    /** New round: token + seed (the seed places and moves the targets in the page) */
+    public function start(?string $playerId, string $weapon = 'smg'): array
     {
+        if (!isset(self::WEAPONS[$weapon])) {
+            $weapon = 'smg';
+        }
         $token = bin2hex(random_bytes(16));
         $seed = random_int(1, 0x7fffffff);
         $conn = ConnectionManager::get('default');
-        $conn->execute('INSERT INTO aim_rounds (token, seed, seconds, player_id, started_at) VALUES (?, ?, ?, ?, ?)',
-            [$token, $seed, self::ROUND_SECONDS, $playerId, gmdate('Y-m-d H:i:s')]);
+        $conn->execute('INSERT INTO aim_rounds (token, seed, seconds, weapon, player_id, started_at) VALUES (?, ?, ?, ?, ?, ?)',
+            [$token, $seed, self::ROUND_SECONDS, $weapon, $playerId, gmdate('Y-m-d H:i:s')]);
         // rounds never finished are of no use after a day
         $conn->execute('DELETE FROM aim_rounds WHERE finished_at IS NULL AND started_at < ?', [gmdate('Y-m-d H:i:s', time() - 86400)]);
 
-        return ['token' => $token, 'seed' => $seed, 'seconds' => self::ROUND_SECONDS];
+        return ['token' => $token, 'seed' => $seed, 'seconds' => self::ROUND_SECONDS, 'weapon' => $weapon];
     }
 
     /**
-     * Score of a round from its events (the same rules as the page).
+     * When the targets come up, in ms of game time: target k at $times[k].
+     * The same for every round (webroot/map3d/trainer.js spawnTimes() is the copy).
      *
-     * hits = shots that hit (h, s); gibs count for the streak too.
-     *
-     * @return array{score:int, shots:int, hits:int, headshots:int, gibs:int, grenades:int, escaped:int}
+     * @return list<int>
      */
-    public static function score(string $events): array
+    public static function spawnTimes(): array
     {
-        $score = $streak = $hits = $headshots = $shots = $escaped = $gibs = $grenades = $nadeGibs = 0;
-        foreach ($events === '' ? [] : str_split($events) as $e) {
-            if ($e === 'n') {
-                $grenades++;
-                $nadeGibs = 0;
+        $times = [];
+        for ($t = 0, $k = 0; $t < self::ROUND_MS; $k++) {
+            $times[] = $t;
+            $t += max(self::SPAWN_MIN_MS, self::SPAWN_FIRST_MS - self::SPAWN_STEP_MS * $k);
+        }
+
+        return $times;
+    }
+
+    /**
+     * Replays a round and scores it (the same rules as the page).
+     *
+     * @param list<array{0:int,1:int,2:int}> $shots [t, target or -1, head]
+     * @param list<array{0:int,1:list<int>}> $nades [t thrown, targets gibbed]
+     * @return array{error?:string, score?:int, shots?:int, hits?:int, headshots?:int, kills?:int, gibs?:int, grenades?:int, escaped?:int, reactions?:list<int>}
+     */
+    public static function replay(string $weapon, array $shots, array $nades): array
+    {
+        $w = self::WEAPONS[$weapon] ?? null;
+        $spawn = self::spawnTimes();
+        $n = count($spawn);
+        if (!$w || count($shots) > intdiv(self::ROUND_MS, $w['delay']) + 2 || count($nades) > self::GRENADES) {
+            return ['error' => 'This round makes no sense.'];
+        }
+        // one timeline: shots (0), grenade bangs (1), targets leaving (2); at the same ms a hit comes before the target leaves
+        $events = [];
+        foreach ($shots as $s) {
+            if (!is_array($s) || count($s) !== 3) {
+                return ['error' => 'This round makes no sense.'];
+            }
+            $events[] = [(int)$s[0], 0, (int)$s[1], (int)$s[2] ? 1 : 0];
+        }
+        foreach ($nades as $g) {
+            if (!is_array($g) || count($g) !== 2 || !is_array($g[1]) || (int)$g[0] < 0 || (int)$g[0] > self::ROUND_MS) {
+                return ['error' => 'This round makes no sense.'];
+            }
+            $events[] = [(int)$g[0] + self::NADE_FUSE_MS, 1, array_values(array_unique(array_map('intval', $g[1]))), 0];
+        }
+        foreach ($spawn as $k => $t) {
+            $events[] = [$t + self::LIFE_MS, 2, $k, 0];
+        }
+        usort($events, fn($a, $b) => [$a[0], $a[1]] <=> [$b[0], $b[1]]);
+
+        $hp = array_fill(0, $n, self::HEALTH);
+        $firstHit = [];
+        $score = $streak = $hits = $heads = $kills = $gibs = $escaped = $nShots = 0;
+        $ammo = $w['mag'];
+        $last = -100000;
+        $prevShotT = -1;
+        $kill = function () use (&$score, &$streak, &$kills) {
+            $kills++;
+            $score += self::POINTS_KILL;
+            if (++$streak % self::STREAK === 0) {
+                $score += self::POINTS_STREAK;
+            }
+        };
+        foreach ($events as [$t, $type, $k, $head]) {
+            if ($type === 2) {   // a target's time is up
+                if ($t <= self::ROUND_MS && $hp[$k] > 0) {
+                    $escaped++;
+                    $streak = 0;
+                }
+                $hp[$k] = 0;
                 continue;
             }
-            if ($e === 'g') {
-                $gibs++;
-                $score += self::POINTS_GIB + ($nadeGibs++ > 0 ? self::POINTS_MULTI_GIB : 0);
-                if (++$streak % self::STREAK === 0) {
-                    $score += self::POINTS_STREAK;
+            if ($type === 1) {   // a grenade goes off
+                if ($t > self::ROUND_MS + self::NADE_FUSE_MS) {
+                    return ['error' => 'This round makes no sense.'];
+                }
+                $multi = 0;
+                foreach ($k as $target) {
+                    if ($target < 0 || $target >= $n || $t < $spawn[$target] || $hp[$target] <= 0) {
+                        return ['error' => 'A grenade hit a target that was not there.'];
+                    }
+                    $hp[$target] = 0;
+                    $gibs++;
+                    $score += self::POINTS_GIB + ($multi++ > 0 ? self::POINTS_MULTI_GIB : 0);
+                    if (++$streak % self::STREAK === 0) {   // a gib counts for the row, not as a kill
+                        $score += self::POINTS_STREAK;
+                    }
                 }
                 continue;
             }
-            if ($e === 'h' || $e === 's') {
-                $shots++;
-                $hits++;
-                $headshots += $e === 's' ? 1 : 0;
-                $score += $e === 's' ? self::POINTS_HEADSHOT : self::POINTS_HIT;
-                if (++$streak % self::STREAK === 0) {
-                    $score += self::POINTS_STREAK;
-                }
-            } elseif ($e === 'm') {
-                $shots++;
-                $streak = 0;
-            } elseif ($e === 'e') {
-                $escaped++;
-                $streak = 0;
+            // a shot
+            if ($t < 0 || $t > self::ROUND_MS || $t < $prevShotT) {
+                return ['error' => 'This round makes no sense.'];
+            }
+            $prevShotT = $t;
+            $gap = $t - $last;
+            if ($gap >= $w['reload'] - self::SLACK_MS) {
+                $ammo = $w['mag'];   // time enough for a reload
+            }
+            if ($gap < $w['delay'] - self::SLACK_MS || $ammo <= 0) {
+                return ['error' => 'This weapon does not shoot that fast.'];
+            }
+            $ammo--;
+            $last = $t;
+            $nShots++;
+            if ($k === -1) {
+                continue;
+            }
+            if ($k < 0 || $k >= $n || $t < $spawn[$k] || $t > $spawn[$k] + self::LIFE_MS + self::SLACK_MS || $hp[$k] <= 0) {
+                return ['error' => 'A shot hit a target that was not there.'];
+            }
+            $firstHit[$k] ??= $t - $spawn[$k];
+            $hits++;
+            $heads += $head;
+            if ($weapon === 'sniper') {
+                $score += $head ? self::POINTS_SNIPER_HEAD : self::POINTS_SNIPER_BODY;
+                $hp[$k] = $head ? 0 : $hp[$k] - $w['damage'];
+            } else {
+                $score += self::POINTS_SMG_HIT;
+                $hp[$k] -= $w['damage'];
+            }
+            if ($hp[$k] <= 0) {
+                $hp[$k] = 0;
+                $kill();
             }
         }
 
-        return compact('score', 'shots', 'hits', 'headshots', 'gibs', 'grenades', 'escaped');
+        return ['score' => $score, 'shots' => $nShots, 'hits' => $hits, 'headshots' => $heads, 'kills' => $kills, 'gibs' => $gibs,
+            'grenades' => count($nades), 'escaped' => $escaped, 'reactions' => array_values($firstHit)];
     }
 
     /**
      * Finishes a round. Returns the result, or an error text when the round
      * is unknown, already finished, too short or not humanly possible.
      *
-     * @param list<int> $reactions ms per hit, in order
-     * @param array $setup how it was played: input (mouse / touch), width, height, dpr, zoom
+     * @param array $shots [[t, target or -1, head], ...]
+     * @param array $nades [[t, [targets]], ...]
+     * @param array $setup how it was played: input (mouse / touch), width, height, dpr, zoom, cm360, fov, raw
      * @return array{error?: string, score?: int, ...}
      */
-    public function finish(string $token, string $events, array $reactions, array $setup = []): array
+    public function finish(string $token, array $shots, array $nades, array $setup = []): array
     {
         $conn = ConnectionManager::get('default');
-        $round = $conn->execute('SELECT id, player_id, seconds, started_at, finished_at FROM aim_rounds WHERE token = ?', [$token])->fetch('assoc');
-        if (!$round || $round['finished_at'] !== null) {
+        $round = $conn->execute('SELECT id, player_id, seconds, weapon, started_at, finished_at FROM aim_rounds WHERE token = ?', [$token])->fetch('assoc');
+        if (!$round || $round['finished_at'] !== null || (int)$round['seconds'] !== self::ROUND_SECONDS || !isset(self::WEAPONS[(string)$round['weapon']])) {
             return ['error' => 'This round is unknown or already over.'];
         }
         $elapsed = time() - strtotime($round['started_at'] . ' UTC');
-        if ($elapsed < (int)$round['seconds'] - 2 || $elapsed > self::TOKEN_TTL) {
+        if ($elapsed < self::ROUND_SECONDS + intdiv(self::COUNTDOWN_MS, 1000) - 2 || $elapsed > self::TOKEN_TTL) {
             return ['error' => 'This round took too short or too long.'];
         }
-        // fair play: only with a mouse, only at the fixed size
+        // fair play: only with a mouse
         if (($setup['input'] ?? null) !== 'mouse') {
-            return ['error' => 'Only rounds played with a mouse count - this one had a touch.'];
+            return ['error' => 'Only rounds played with a mouse count.'];
         }
-        if ((int)($setup['width'] ?? 0) !== self::WIDTH || (int)($setup['height'] ?? 0) !== self::HEIGHT) {
-            return ['error' => 'This round was not played at the fixed size (' . self::WIDTH . ' x ' . self::HEIGHT . ').'];
+        $r = self::replay((string)$round['weapon'], $shots, $nades);
+        if (isset($r['error'])) {
+            return $r;
         }
-        // a grenade's gibs come right after it, at most MAX_ALIVE
-        if (strlen($events) > 1000 || !preg_match('/^(?:[hsme]|ng{0,' . self::MAX_ALIVE . '})*$/', $events)) {
-            return ['error' => 'This round makes no sense.'];
-        }
-        $r = self::score($events);
-        $reactions = array_values(array_map('intval', $reactions));
-        if ($r['grenades'] > self::GRENADES || $r['hits'] + $r['gibs'] + $r['escaped'] > self::MAX_TARGETS
-            || count($reactions) !== $r['hits']
-            || ($reactions && (count(array_filter($reactions, fn($ms) => $ms < self::MIN_REACTION)) > self::LUCKY_HITS + 0.1 * count($reactions)
-                || min($reactions) < 0 || max($reactions) > self::MAX_REACTION
-                || array_sum($reactions) / count($reactions) < self::MIN_AVG_REACTION))) {
+        $reactions = $r['reactions'];
+        if ($reactions && (count(array_filter($reactions, fn($ms) => $ms < self::MIN_REACTION)) > self::LUCKY_HITS + 0.1 * count($reactions)
+            || array_sum($reactions) / count($reactions) < self::MIN_AVG_REACTION)) {
             return ['error' => 'This round is not humanly possible.'];
         }
+        unset($r['reactions']);
         $avg = $reactions ? (int)round(array_sum($reactions) / count($reactions)) : null;
         $conn->execute(
             'UPDATE aim_rounds SET finished_at = ?, score = ?, shots = ?, hits = ?, headshots = ?, gibs = ?, escapes = ?, avg_reaction_ms = ?,
-                    input = ?, width = ?, height = ?, dpr = ?, zoom = ?
+                    input = ?, width = ?, height = ?, dpr = ?, zoom = ?, cm360 = ?, fov = ?, raw_mouse = ?
              WHERE id = ? AND finished_at IS NULL',
             [gmdate('Y-m-d H:i:s'), $r['score'], $r['shots'], $r['hits'], $r['headshots'], $r['gibs'], $r['escaped'], $avg,
-             'mouse', self::WIDTH, self::HEIGHT, $this->number($setup['dpr'] ?? null, 0.25, 8), $this->number($setup['zoom'] ?? null, 0.1, 5),
+             'mouse', (int)$this->number($setup['width'] ?? null, 1, 20000), (int)$this->number($setup['height'] ?? null, 1, 20000),
+             $this->number($setup['dpr'] ?? null, 0.25, 8), $this->number($setup['zoom'] ?? null, 0.1, 5),
+             $this->number($setup['cm360'] ?? null, 0.1, 10000), $this->number($setup['fov'] ?? null, 50, 130) !== null ? (int)$setup['fov'] : null,
+             isset($setup['raw']) ? (int)(bool)$setup['raw'] : null,
              $round['id']]);
 
-        $out = $r + ['avg_reaction_ms' => $avg, 'player' => $round['player_id'] !== null];
+        $out = $r + ['avg_reaction_ms' => $avg, 'weapon' => (string)$round['weapon'], 'player' => $round['player_id'] !== null];
         if ($round['player_id'] !== null) {
             $out['rank'] = $this->rank($round['player_id'], self::weekStart());
             $out['allTimeRank'] = $this->rank($round['player_id'], '1970-01-01');
@@ -228,8 +333,8 @@ class AimTrainer
     public function board(?string $since, int $limit = 10, ?string $until = null): array
     {
         $rows = ConnectionManager::get('default')->execute("
-            SELECT player_id, name, country, picture, score, shots, hits, headshots, gibs, avg_reaction_ms, finished_at FROM (
-                SELECT r.player_id, p.name, p.country, p.picture, r.score, r.shots, r.hits, r.headshots, r.gibs, r.avg_reaction_ms,
+            SELECT player_id, name, country, picture, score, shots, hits, headshots, gibs, avg_reaction_ms, weapon, finished_at FROM (
+                SELECT r.player_id, p.name, p.country, p.picture, r.score, r.shots, r.hits, r.headshots, r.gibs, r.avg_reaction_ms, r.weapon,
                        ROW_NUMBER() OVER (PARTITION BY r.player_id ORDER BY r.score DESC, r.finished_at ASC) AS rn,
                        r.finished_at
                 FROM aim_rounds r INNER JOIN players p ON p.id = r.player_id
@@ -243,6 +348,7 @@ class AimTrainer
             'score' => (int)$r['score'], 'headshots' => (int)$r['headshots'], 'gibs' => (int)$r['gibs'],
             'accuracy' => (int)$r['shots'] ? (int)round(100 * $r['hits'] / $r['shots']) : 0,
             'avg_reaction_ms' => $r['avg_reaction_ms'] !== null ? (int)$r['avg_reaction_ms'] : null,
+            'weapon' => (string)$r['weapon'],
             'finished_at' => (string)$r['finished_at'],
         ], $rows);
     }
@@ -270,8 +376,8 @@ class AimTrainer
             'tagIcon' => 'play',
             'icon' => 'crosshairs',
             'title' => 'Aim trainer',
-            'subtitle' => sprintf('%d seconds on AssaultCube maps  ·  head %d  ·  body %d  ·  %d grenades',
-                self::ROUND_SECONDS, self::POINTS_HEADSHOT, self::POINTS_HIT, self::GRENADES),
+            'subtitle' => sprintf('%d seconds in 3D on %s  ·  SMG or sniper  ·  %d grenades  ·  your AssaultCube sensitivity',
+                self::ROUND_SECONDS, self::MAP, self::GRENADES),
             'headline' => $week
                 ? sprintf('This week: %s leads with %s points  ·  can you beat it?', $week[0]['name'], number_format($week[0]['score']))
                 : 'Nobody on this week\'s board yet  ·  your round could top it',

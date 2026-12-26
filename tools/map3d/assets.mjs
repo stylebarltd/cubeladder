@@ -141,6 +141,15 @@ fs.mkdirSync(path.join(out, "models/game"), { recursive: true });
 fs.writeFileSync(path.join(out, "models/game/pickups.json"), JSON.stringify(pickups, null, 1) + "\n");
 for (const f of ["pickup_ammo_clip", "pickup_health", "pickup_armour", "pickup_helmet", "tick9"]) if (!copy(`audio/misc/${f}.ogg`, `sounds/misc/${f}.ogg`)) missing.push(f);
 
+// Aim trainer (/play, trainer.js): the submachine gun and the sniper rifle in the hand, the grenade in the air, their sounds.
+for (const f of ["models/weapons/subgun/tris_high.md3", "models/weapons/subgun/skin_weapon.jpg", "models/weapons/sniper/tris_high.md3", "models/weapons/sniper/skin_weapon.jpg",
+  "models/weapons/grenade/static/tris.md2", "models/weapons/grenade/static/skin.jpg"]) {
+  if (!copy(f, f.replace(/^models\//, "models/game/"))) missing.push(f);
+}
+for (const f of ["weapon/sub", "weapon/sub_reload", "weapon/sniper", "weapon/sniper_reload", "weapon/grenade_pull", "weapon/grenade_throw", "weapon/grenade_exp", "weapon/clip_empty"]) {
+  if (!copy(`audio/${f}.ogg`, `sounds/${f}.ogg`)) missing.push(f);
+}
+
 // 3D aim trainer: the player model as target (first CLA and RVSF skins), the rifle's and the hit sounds.
 for (const f of ["tris.md2", "CLA/01.jpg", "RVSF/01.jpg", "license.txt"]) if (!copy(`models/playermodels/${f}`, `models/game/playermodels/${f}`)) missing.push(f);
 for (const f of ["weapon/auto", "weapon/auto_reload", "misc/headshot", "player/gib", "player/die1", "player/pain1"]) if (!copy(`audio/${f}.ogg`, `sounds/${f}.ogg`)) missing.push(f);
