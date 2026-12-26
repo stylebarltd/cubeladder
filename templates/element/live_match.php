@@ -143,7 +143,7 @@
             <table class="lg-table">
                 <thead><tr>
                     <th>#</th><th>Player</th><th>Ping</th><th class="js-h-flags"><span class="lg-s">fl</span><span class="lg-l">Flags</span></th>
-                    <th class="js-h-frags"><span class="lg-s">k</span><span class="lg-l">Frags</span></th><th><span class="lg-s">d</span><span class="lg-l">Deaths</span></th><th>TK</th><th title="Damage">DMG</th><th>Acc</th>
+                    <th class="js-h-frags"><span class="lg-s">k</span><span class="lg-l">Frags</span></th><th><span class="lg-s">d</span><span class="lg-l">Deaths</span></th><th>TK</th><th title="Damage">DMG</th><th title="Damage rate: damage done out of the damage the shots could have done - it can go over 100%">Dmg %</th>
                 </tr></thead>
                 <tbody class="js-rows"></tbody>
             </table>
@@ -155,7 +155,7 @@
         <table class="lg-table">
             <thead><tr>
                 <th>#</th><th>Player</th><th>Ping</th><th class="js-h-flags"><span class="lg-s">fl</span><span class="lg-l">Flags</span></th>
-                <th class="js-h-frags"><span class="lg-s">k</span><span class="lg-l">Frags</span></th><th><span class="lg-s">d</span><span class="lg-l">Deaths</span></th><th>TK</th><th title="Damage">DMG</th><th>Acc</th>
+                <th class="js-h-frags"><span class="lg-s">k</span><span class="lg-l">Frags</span></th><th><span class="lg-s">d</span><span class="lg-l">Deaths</span></th><th>TK</th><th title="Damage">DMG</th><th title="Damage rate: damage done out of the damage the shots could have done - it can go over 100%">Dmg %</th>
             </tr></thead>
             <tbody class="js-rows"></tbody>
         </table>

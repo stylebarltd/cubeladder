@@ -181,7 +181,7 @@ endif;
                     <span title="<?= h($pingTitle) ?>"><i class="fa-solid fa-signal mr-1"></i><?= (int)$ping['all'] ?> ms ping</span>
                 <?php endif; ?>
                 <?php if (!empty($accuracy)): ?>
-                    <span title="Accuracy as the game server counts it: damage done / damage the shots could have done (not hits / shots), <?= $accuracy['games'] ?> <?= $accuracy['games'] === 1 ? 'game' : 'games' ?> seen by the live view<?= $accuracy['dpm'] !== null ? ' - ' . $accuracy['dpm'] . ' damage per minute' : '' ?>"><i class="fa-solid fa-crosshairs mr-1"></i><?= $accuracy['pct'] ?>% accuracy</span>
+                    <span title="Damage rate, the game server's own number: damage done / damage the shots could have done (not hits / shots, so it can go over 100%), <?= $accuracy['games'] ?> <?= $accuracy['games'] === 1 ? 'game' : 'games' ?> seen by the live view<?= $accuracy['dpm'] !== null ? ' - ' . $accuracy['dpm'] . ' damage per minute' : '' ?>"><i class="fa-solid fa-crosshairs mr-1"></i><?= $accuracy['pct'] ?>% damage rate</span>
                 <?php endif; ?>
                 <?php if (!empty($lastSeen)):
                     $seenAt = new \Cake\I18n\DateTime($lastSeen['started_at']);
@@ -471,7 +471,7 @@ endif;
                 <div class="flex items-baseline justify-between gap-2">
                     <h3 class="text-lg font-bold"><?= $card['title'] ?></h3>
                     <span class="flex flex-wrap justify-end gap-x-3">
-                        <?php foreach ([['nemesis', 'duels', 'Nemesis advanced stats', 'All duels'], ['stats', 'stats', 'Special stats: K/D and accuracy over time, maps, hours', 'Special stats']] as [$uk, $action, $what, $label]):
+                        <?php foreach ([['nemesis', 'duels', 'Nemesis advanced stats', 'All duels'], ['stats', 'stats', 'Special stats: K/D and damage rate over time, maps, hours', 'Special stats']] as [$uk, $action, $what, $label]):
                             $ok = \App\Service\QrHunt::unlocked((int)($qrLevel ?? 0), $uk); ?>
                             <a href="/players/<?= $action ?>/<?= h($player->id) ?>" class="text-xs text-zinc-400 hover:text-blue-300"
                                title="<?= h($what) ?><?= $ok ? '' : ' (unlocked at QR hunt level ' . \App\Service\QrHunt::UNLOCKS[$uk][0] . ')' ?>"><?= $ok ? '' : '<i class="fa-solid fa-lock mr-1"></i>' ?><?= $label ?> &rarr;</a>

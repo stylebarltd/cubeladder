@@ -27,7 +27,7 @@ class QrHunt
         'card' => [1, 'Your share card', 'Pick the colour of your share card and add a tagline after your name.', true],
         'bio' => [2, 'About me', 'A short text about yourself on your player page.', true],
         'nemesis' => [3, 'Nemesis advanced stats', 'Your duels in detail: per weapon, per map and over time.', true],
-        'stats' => [4, 'Special stats', 'Accuracy and K/D over time, your best and worst maps, your hours.', true],
+        'stats' => [4, 'Special stats', 'Damage rate and K/D over time, your best and worst maps, your hours.', true],
         'avatars1' => [5, 'New avatars', 'A set of avatars only explorers can pick.', true],
         'weapons' => [6, 'Weapon colours', 'Tint your weapon icons on your profile and in the rankings.', true],
         'upload' => [7, 'Your own avatar', 'Upload your own picture.', true],

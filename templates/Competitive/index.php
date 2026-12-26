@@ -135,7 +135,7 @@ $leader = function (callable $value) use ($ratings): ?array {
 $leaders = array_filter([
     ['Beats the odds', $leader($delta), fn($v) => $signed($v), 'vs expected', 'text-green-400'],
     ['Deadliest', $leader(fn($r) => $r['kd']), fn($v) => number_format($v, 2), 'K/D', ''],
-    ['Sharpest aim', $leader(fn($r) => $r['acc']), fn($v) => round($v) . '%', 'accuracy', ''],
+    ['Sharpest aim', $leader(fn($r) => $r['acc']), fn($v) => round($v) . '%', 'damage rate', ''],
     ['Flag runner', $leader(fn($r) => ($r['flags_per_game'] ?? 0) > 0 ? $r['flags_per_game'] : null), fn($v) => number_format($v, 1), 'flags per game', ''],
     ['Iron man', $leader(fn($r) => (int)$r['games']), fn($v) => (string)$v, 'games played', ''],
     ['Best individual', $leader(fn($r) => $r['ind_rating'] !== null ? (float)$r['ind_rating'] : null), fn($v) => number_format($v, 1), 'individual rating', 'text-green-400'],
@@ -280,7 +280,7 @@ $metals = [['1st place', 'text-yellow-300', 'border-t-yellow-300', 'ring-yellow-
                     $facts[] = ['fa-solid fa-flag', 'Most flags', $f[0], $f[1] . ($f[1] === 1 ? ' flag' : ' flags')];
                 }
                 if ($f = $best(fn($p) => (int)$p['shot_damage'] > 0 ? round((int)$p['damage'] / (int)$p['shot_damage'] * 100) : null)) {
-                    $facts[] = ['fa-solid fa-bullseye', 'Best aim', $f[0], $f[1] . '% accuracy'];
+                    $facts[] = ['fa-solid fa-bullseye', 'Best aim', $f[0], $f[1] . '% damage rate'];
                 }
                 if ($f = $best(fn($p) => $p['rating_after'] !== null && (float)$p['rating_after'] > (float)$p['rating_before'] ? round((float)$p['rating_after'] - (float)$p['rating_before'], 1) : null)) {
                     $facts[] = ['fa-solid fa-arrow-trend-up', 'Biggest Elo gain', $f[0], '+' . number_format($f[1], 1)];
@@ -471,7 +471,7 @@ $metals = [['1st place', 'text-yellow-300', 'border-t-yellow-300', 'ring-yellow-
                     </div>
                     <dl class="grid grid-cols-4 gap-2">
                         <div class="rounded-lg bg-white/5 p-2.5"><dt class="text-[11px] tracking-wider text-zinc-400" title="frags per death">K/D</dt><dd class="mt-0.5 font-bold"><?= $r['kd'] !== null ? number_format($r['kd'], 2) : '–' ?></dd></div>
-                        <div class="rounded-lg bg-white/5 p-2.5"><dt class="text-[11px] tracking-wider text-zinc-400" title="damage done out of the damage the shots could have done - sniper headshots and grenades that hit several players can push it over 100%">ACC</dt><dd class="mt-0.5 font-bold"><?= $r['acc'] !== null ? round($r['acc']) . '%' : '–' ?></dd></div>
+                        <div class="rounded-lg bg-white/5 p-2.5"><dt class="text-[11px] tracking-wider text-zinc-400" title="damage done out of the damage the shots could have done - sniper headshots and grenades that hit several players can push it over 100%">DMG %</dt><dd class="mt-0.5 font-bold"><?= $r['acc'] !== null ? round($r['acc']) . '%' : '–' ?></dd></div>
                         <div class="rounded-lg bg-white/5 p-2.5"><dt class="text-[11px] tracking-wider text-zinc-400" title="highest Elo reached">ELO PEAK</dt><dd class="mt-0.5 font-bold text-amber-300"><?= (int)round((float)$r['peak']) ?></dd></div>
                         <div class="rounded-lg bg-white/5 p-2.5"><dt class="text-[11px] tracking-wider text-zinc-400" title="score against expected">VS EXP.</dt><dd class="mt-0.5 font-bold <?= $d === null ? '' : ($d >= 0 ? 'text-green-400' : 'text-red-400') ?>"><?= $d !== null ? $signed($d) : '–' ?></dd></div>
                     </dl>
@@ -509,7 +509,7 @@ $metals = [['1st place', 'text-yellow-300', 'border-t-yellow-300', 'ring-yellow-
                         <th class="px-1.5 py-2 text-right font-normal sm:px-2" title="wins - draws - losses">W-D-L</th>
                         <th class="hidden px-1.5 py-2 text-right font-normal sm:table-cell sm:px-2" title="games left before the end, out of the games played. No penalty: it only shows how often it happens.">Left</th>
                         <th class="hidden px-1.5 py-2 text-right font-normal sm:table-cell sm:px-2" title="frags per death">K/D</th>
-                        <th class="hidden px-1.5 py-2 text-right font-normal md:table-cell sm:px-2" title="damage done out of the damage the shots could have done (sniper headshots and grenades that hit several players can push it over 100%) - not in match mode, the server hides it there">Acc</th>
+                        <th class="hidden px-1.5 py-2 text-right font-normal md:table-cell sm:px-2" title="damage done out of the damage the shots could have done (sniper headshots and grenades that hit several players can push it over 100%) - not in match mode, the server hides it there">Dmg %</th>
                         <th class="hidden px-1.5 py-2 text-right font-normal lg:table-cell sm:px-2">Peak</th>
                         <th class="hidden px-1.5 py-2 text-right font-normal lg:table-cell sm:px-2" title="Elo won in the games you gained from (Elo = <?= $start ?> + Gained - Lost)">Gained</th>
                         <th class="hidden px-1.5 py-2 text-right font-normal lg:table-cell sm:px-2" title="Elo given up in the games you lost points in">Lost</th>

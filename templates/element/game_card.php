@@ -97,7 +97,7 @@ $head = function () use ($flagMode, $rated, $withAcc) {
         <th class="px-1 py-1 sm:px-2 text-right font-normal" title="Deaths"><?= $icon('fa-solid fa-skull', 'deaths') ?></th>
         <th class="px-1 py-1 sm:px-2 text-right font-normal <?= $rated ? 'hidden sm:table-cell' : '' ?>" title="Frags / deaths">k/d</th>
         <?php if ($withAcc): ?><th class="hidden px-1 py-1 text-right font-normal md:table-cell sm:px-2" title="Damage done (seen by the live view)"><?= $icon('fa-solid fa-burst', 'damage') ?></th><?php endif; ?>
-        <?php if ($withAcc): ?><th class="hidden px-1 py-1 text-right font-normal sm:table-cell sm:px-2" title="Accuracy as the game server counts it: damage done / damage the shots could have done, not hits / shots - sniper headshots and grenades that hit several players can push it over 100% (seen by the live view)"><?= $icon('fa-solid fa-bullseye', 'accuracy') ?></th><?php endif; ?>
+        <?php if ($withAcc): ?><th class="hidden px-1 py-1 text-right font-normal sm:table-cell sm:px-2" title="Damage rate, the game server's own number: damage done / damage the shots could have done, not hits / shots - sniper headshots and grenades that hit several players can push it over 100% (seen by the live view)">dmg&nbsp;%</th><?php endif; ?>
         <th class="px-1 py-1 sm:px-2 text-right font-normal" title="Points">pts</th>
         <?php if ($rated): ?><th class="px-1 py-1 sm:px-2 text-right font-normal" title="CTF rating of this game, 0-10 (5.0 = an average game) - see About"><?= $icon('fa-solid fa-gauge-high', 'rating') ?></th><?php endif; ?>
         <th class="px-1 py-1 sm:px-2 text-right font-normal" title="Minutes played"><?= $icon('fa-regular fa-clock', 'minutes') ?></th>

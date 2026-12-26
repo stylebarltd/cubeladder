@@ -29,7 +29,7 @@ $kdColor = fn(float $kd) => $kd >= 1.2 ? 'text-green-400' : ($kd < 0.9 ? 'text-r
         <img src="<?= $avatar($player->picture) ?>" class="h-14 w-14 rounded-full object-cover" alt="">
         <div class="min-w-0 flex-1">
             <h1 class="text-2xl font-extrabold tracking-wide md:text-4xl">📊 <?= h($player->name) ?> <?= $this->Layout->flag($player->country) ?></h1>
-            <div class="text-sm text-zinc-400">Special stats &middot; K/D and accuracy over time, maps, hours</div>
+            <div class="text-sm text-zinc-400">Special stats &middot; K/D and damage rate over time, maps, hours</div>
         </div>
         <a href="/players/view/<?= h($player->id) ?>" class="rounded-md border border-white/15 bg-white/5 px-3 py-1.5 text-sm font-semibold hover:bg-white/10">&larr; Profile</a>
     </div>
@@ -39,7 +39,7 @@ $kdColor = fn(float $kd) => $kd >= 1.2 ? 'text-green-400' : ($kd < 0.9 ? 'text-r
         <h2 class="mb-2 text-xl font-bold"><i class="fa-solid fa-lock mr-2 text-amber-400"></i>Locked</h2>
         <p class="text-zinc-300">Special stats open at <b>QR hunt level <?= (int)$need ?></b>: find <?= (int)$need ?> of the QR codes hidden in our maps
             and scan them with your phone. <?= h($player->name) ?> is at level <?= (int)$qrLevel ?>.</p>
-        <p class="mt-2 text-zinc-300">Then everyone can see their K/D and accuracy week by week, their best and worst maps and when they play.</p>
+        <p class="mt-2 text-zinc-300">Then everyone can see their K/D and damage rate week by week, their best and worst maps and when they play.</p>
         <a href="/run" class="mt-4 inline-block rounded-md bg-amber-500 px-4 py-2 font-bold text-black hover:bg-amber-400">Start the QR hunt</a>
     </section>
 <?php else:
@@ -48,7 +48,7 @@ $kdColor = fn(float $kd) => $kd >= 1.2 ? 'text-green-400' : ($kd < 0.9 ? 'text-r
 
     <div class="mb-6 flex flex-wrap gap-3">
         <?= $stat(number_format($t['kd'], 2), 'K/D', $kdColor((float)$t['kd'])) ?>
-        <?= $stat($t['acc'] !== null ? $t['acc'] . '%' : '&ndash;', 'accuracy', 'text-sky-300') ?>
+        <?= $stat($t['acc'] !== null ? $t['acc'] . '%' : '&ndash;', 'damage rate', 'text-sky-300') ?>
         <?= $stat($hours($t['minutes']), 'hours played', 'text-amber-300') ?>
         <?= $stat(number_format($t['games']), 'games') ?>
         <?= $stat(number_format($stats['daysPlayed']), 'days played') ?>
@@ -82,7 +82,7 @@ $kdColor = fn(float $kd) => $kd >= 1.2 ? 'text-green-400' : ($kd < 0.9 ? 'text-r
     <!-- accuracy week by week, only weeks the live loop saw -->
     <?php $accWeeks = array_values(array_filter($weeks, fn($w) => $w['acc'] !== null)); ?>
     <section class="<?= $panel ?> mb-6 p-5">
-        <h3 class="text-lg font-bold">🎯 Accuracy over time</h3>
+        <h3 class="text-lg font-bold">🎯 Damage rate over time</h3>
         <div class="mb-3 text-xs text-zinc-400">damage dealt out of the damage your shots could have done (headshots and grenades can push it over 100%), per week &middot; measured since Oct 2026 (<?= number_format($t['live']) ?> games)</div>
         <?php if (!$accWeeks): ?>
             <p class="text-sm text-zinc-400">No measured games yet &ndash; this fills up with the next ones.</p>
@@ -113,7 +113,7 @@ $kdColor = fn(float $kd) => $kd >= 1.2 ? 'text-green-400' : ($kd < 0.9 ? 'text-r
                             <div class="flex items-center gap-3 rounded-lg bg-white/5 px-3 py-1.5">
                                 <div class="min-w-0 flex-1">
                                     <div class="truncate font-semibold"><?= h($m['map']) ?></div>
-                                    <div class="text-[11px] text-zinc-400"><?= number_format($m['games']) ?> games &middot; <?= number_format($m['kills']) ?> kills, <?= number_format($m['deaths']) ?> deaths<?= $m['acc'] !== null ? ' &middot; ' . $m['acc'] . '% accuracy' : '' ?></div>
+                                    <div class="text-[11px] text-zinc-400"><?= number_format($m['games']) ?> games &middot; <?= number_format($m['kills']) ?> kills, <?= number_format($m['deaths']) ?> deaths<?= $m['acc'] !== null ? ' &middot; ' . $m['acc'] . '% damage rate' : '' ?></div>
                                 </div>
                                 <div class="font-mono text-lg font-bold <?= $kdColor((float)$m['kd']) ?>"><?= number_format($m['kd'], 2) ?></div>
                             </div>
@@ -145,7 +145,7 @@ $kdColor = fn(float $kd) => $kd >= 1.2 ? 'text-green-400' : ($kd < 0.9 ? 'text-r
         </div>
     </section>
 
-    <p class="mt-6 text-xs text-zinc-500">From the servers' logs: K/D, maps and accuracy leave out games marked inaccurate; a map counts games of at least
+    <p class="mt-6 text-xs text-zinc-500">From the servers' logs: K/D, maps and damage rate leave out games marked inaccurate; a map counts games of at least
         <?= \App\Model\Table\PlayerStatsPerGameTable::MIN_MINUTES ?> minutes. Unlocked by <?= h($player->name) ?> in the QR hunt.</p>
 
 <script>

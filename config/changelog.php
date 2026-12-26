@@ -8,6 +8,15 @@ return [
     'Changelog' => [
         [
             'date' => '2026-12-26',
+            'title' => 'Accuracy is now called damage rate',
+            'link' => '/about',
+            'items' => [
+                '**"Accuracy" on the scoreboards and player pages is now "damage rate" (dmg %).** The number is the same: the damage you did out of the damage your shots could have done. It was never hits out of shots, and a sniper headshot or a grenade that hits several players can push it over 100% - which looked wrong under the name accuracy.',
+                'The aim trainer and Run & Gun keep the word accuracy: there it is hits out of shots and cannot go over 100%.',
+            ],
+        ],
+        [
+            'date' => '2026-12-26',
             'title' => 'The aim trainer is 3D now',
             'link' => '/play',
             'items' => [
