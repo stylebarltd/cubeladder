@@ -25,8 +25,9 @@ class HallOfFameService
      * categories are the best single game since PlayersController::HOF_SINCE
      * (games of at most HOF_MAX_MINUTES minutes);
      * 'aim' is the best round in the browser aim trainer (AimTrainer, /play),
-     * its rows have no game and no map ('scope' says what counts instead);
-     * 'radar' the same for Radar, the map quiz (/radar).
+     * its rows have no game and no map ('scope' says what counts instead).
+     * Radar, the map quiz, was a category until 2026-12-26 (Pola: out, it keeps
+     * its own board on /radar).
      */
     public const CATEGORIES = [
         'kills' => ['slug' => 'kills', 'title' => 'Most Kills', 'unit' => 'kills', 'emoji' => '💀', 'icon' => 'skull'],
@@ -38,9 +39,10 @@ class HallOfFameService
         'helper' => ['slug' => 'flag-helper', 'title' => 'Flag Helper', 'unit' => 'steals + returns', 'emoji' => '🤝', 'icon' => 'handshake'],
         'aim' => ['slug' => 'aim-trainer', 'title' => 'Aim Trainer', 'unit' => 'points', 'emoji' => '🕹️', 'icon' => 'bullseye',
             'scope' => 'Best ' . AimTrainer::ROUND_SECONDS . '-second round in the aim trainer', 'link' => '/play'],
-        'radar' => ['slug' => 'radar', 'title' => 'Radar', 'unit' => 'points', 'emoji' => '🗺️', 'icon' => 'satellite-dish',
-            'scope' => 'Best round of ' . Radar::QUESTIONS . ' maps in Radar, the map quiz', 'link' => '/radar'],
     ];
+
+    /** Addresses of categories that are gone (old links in Discord): they open the Hall of Fame */
+    public const RETIRED_SLUGS = ['radar'];
 
     /** The page of a category's records: the game, or the aim trainer */
     public static function where(string $key): string
@@ -120,18 +122,20 @@ class HallOfFameService
         return [
             'kills' => $this->topPlayers('kills'),
             'headshot' => $this->topPlayers('headshot'),
-            'flags' => $this->topPlayers('scored_with_the_flag', modes: PlayersController::HOF_CATEGORIES['scored_with_the_flag']['modes']),
+            'flags' => $this->topPlayers('scored_with_the_flag', modes: PlayersController::HOF_CATEGORIES['scored_with_the_flag']['modes'], flagMaps: true),
             'streak' => $this->topPlayers('longest_streak'),
             'slashed' => $this->topPlayers('slashed'),
             'gibbed' => $this->topPlayers('gibbed'),
-            'helper' => $this->topPlayers(['stole_the_flag', 'returned_the_flag']),
+            'helper' => $this->topPlayers(['stole_the_flag', 'returned_the_flag'], flagMaps: true),
             'aim' => (new AimTrainer())->hallOfFame(self::TOP),
-            'radar' => (new Radar())->hallOfFame(self::TOP),
         ];
     }
 
-    /** @param list<string> $modes only games of these modes (all when empty) */
-    private function topPlayers(string|array $fields, int $limit = 10, array $modes = []): array
+    /**
+     * @param list<string> $modes only games of these modes (all when empty)
+     * @param bool $flagMaps a flag category: not on maps whose flags stand too close (MapSizes)
+     */
+    private function topPlayers(string|array $fields, int $limit = 10, array $modes = [], bool $flagMaps = false): array
     {
         // Subquery instead of a literal list of ~5000 game ids (twice per
         // category) - that list made the Hall of Fame take ~25s to render.
@@ -140,6 +144,9 @@ class HallOfFameService
             ->where(['Games.started_at >=' => PlayersController::HOF_SINCE, 'Games.duration_minutes <=' => PlayersController::HOF_MAX_MINUTES, 'Games.inaccurate' => false]);
         if ($modes) {
             $gameIds->where(['Games.mode IN' => $modes]);
+        }
+        if ($flagMaps && ($small = (new MapSizes())->smallMapIds())) {
+            $gameIds->where(['Games.map_id NOT IN' => $small]);
         }
 
         if (is_array($fields)) {

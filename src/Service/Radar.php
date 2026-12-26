@@ -26,8 +26,8 @@ use DateTimeImmutable;
  * and computes the points, the page's own clock and number are never
  * trusted. Like the aim trainer it is just for fun, only recognised players
  * (identity) are on the boards. The week's best round is a weekly
- * achievement (event_type radar), the all-time top 10 a Hall of Fame
- * category ('radar').
+ * achievement (event_type radar). The all-time top 10 is on /radar only; it was a
+ * Hall of Fame category until 2026-12-26.
  */
 class Radar
 {

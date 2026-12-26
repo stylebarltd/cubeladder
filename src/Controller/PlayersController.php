@@ -47,6 +47,10 @@ class PlayersController extends AppController
      */
     public function hallOfFame(?string $slug = null)
     {
+        // Radar's list left the Hall of Fame: old links open it without a category
+        if ($slug !== null && in_array($slug, \App\Service\HallOfFameService::RETIRED_SLUGS, true)) {
+            return $this->redirect('/players/hall_of_fame');
+        }
         $category = $slug !== null ? \App\Service\HallOfFameService::keyOf($slug) : null;
         if ($slug !== null && $category === null) {
             throw new \Cake\Http\Exception\NotFoundException();
@@ -65,7 +69,6 @@ class PlayersController extends AppController
 
         $bestFlagHelpers = $top['helper'];
         $topAim       = $top['aim'] ?? [];   // the aim trainer's best rounds (no game, no map)
-        $topRadar     = $top['radar'] ?? [];   // Radar's best rounds (no game, no map)
 
         // Weekly achievement medals, keyed by player (same source as Players::index)
         $achievePlayers = $this->Players->Achievements->find()
@@ -115,7 +118,6 @@ class PlayersController extends AppController
             'topStreaks',
             'bestFlagHelpers',
             'topAim',
-            'topRadar',
             'achievementPlayers',
             'playerRatings',
             'inactivePlayers'
@@ -138,7 +140,8 @@ class PlayersController extends AppController
     /**
      * SQL of a Hall of Fame category's value in one game (PlayerStatsPerGame,
      * joined with Games): the sum of its fields, NULL in games of other modes
-     * when it is limited to some ('modes').
+     * when it is limited to some ('modes'), and NULL on maps that are too small
+     * for a flag category ('flagMaps', MapSizes).
      */
     public static function hofExpr(array $cat): string
     {
@@ -146,6 +149,9 @@ class PlayersController extends AppController
         if (!empty($cat['modes'])) {
             $modes = implode(', ', array_map(fn($m) => "'" . preg_replace('~\W~', '', $m) . "'", $cat['modes']));
             $expr = "CASE WHEN Games.mode IN ($modes) THEN $expr END";
+        }
+        if (!empty($cat['flagMaps']) && ($small = (new \App\Service\MapSizes())->smallMapIds())) {
+            $expr = "CASE WHEN Games.map_id NOT IN ('" . implode("', '", $small) . "') THEN $expr END";
         }
 
         return $expr;
@@ -155,11 +161,12 @@ class PlayersController extends AppController
         'kills' => ['title' => 'Most Kills', 'fields' => ['kills']],
         'headshot' => ['title' => 'Most Headshots', 'fields' => ['headshot']],
         // CTF only: a hunt (HTF) or 15 s of carrying (KTF) isn't a capture
-        'scored_with_the_flag' => ['title' => 'Most Flags scored', 'fields' => ['scored_with_the_flag'], 'modes' => ['ctf']],
+        // 'flagMaps': not on maps whose flags stand too close (App\Service\MapSizes)
+        'scored_with_the_flag' => ['title' => 'Most Flags scored', 'fields' => ['scored_with_the_flag'], 'modes' => ['ctf'], 'flagMaps' => true],
         'longest_streak' => ['title' => 'Longest Streak', 'fields' => ['longest_streak']],
         'slashed' => ['title' => 'Most Slashes', 'fields' => ['slashed']],
         'gibbed' => ['title' => 'Most Gibbed', 'fields' => ['gibbed']],
-        'flag_helper' => ['title' => 'Flag Helper', 'fields' => ['stole_the_flag', 'returned_the_flag']],
+        'flag_helper' => ['title' => 'Flag Helper', 'fields' => ['stole_the_flag', 'returned_the_flag'], 'flagMaps' => true],
     ];
 
     /**
@@ -1035,7 +1042,7 @@ $gamesDataGlobal = [];        // games inside lastGameIds
         if ($aimRecord = (new \App\Service\AimTrainer())->personalRecord((string)$player->id)) {
             $records['aim'] = $aimRecord;
         }
-        // and Radar's (Hall of Fame category 'radar')
+        // and Radar's
         if ($radarRecord = (new \App\Service\Radar())->personalRecord((string)$player->id)) {
             $records['radar'] = $radarRecord;
         }

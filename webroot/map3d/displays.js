@@ -43,7 +43,7 @@ export class Displays {
       mesh.position.set(d.x, d.z, d.y);
       mesh.rotation.y = ROT[d.facing];
       this.group.add(mesh);
-      this.panels.push({ d, canvas, tex });
+      this.panels.push({ d, canvas, tex, mesh });
     }
     if (!this.panels.length) return;
     this.draw(null);
@@ -69,6 +69,9 @@ export class Displays {
       const g = p.canvas.getContext("2d"), W = p.canvas.width, H = p.canvas.height;
       background(g, W, H);
       const [kind, key] = p.d.id.split(":");
+      // a panel for a list the Hall of Fame does not have (the aim trainer and Radar left it, 2026-12-26; cl_cube still
+      // has their two panels) is taken off the wall instead of saying "loading ..." for ever
+      if (kind === "hof" && data?.hall && key !== "title" && key !== "intro" && !data.hall.some((h) => h.key === key)) { p.mesh.visible = false; continue; }
       if (kind === "hof") this.hof(g, W, H, key, data);
       else if (kind === "me") this.me(g, W, H, key, data);
       else if (kind === "sky") this.skyPanel(g, W, H, key, this.sky);

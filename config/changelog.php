@@ -7,6 +7,44 @@
 return [
     'Changelog' => [
         [
+            'date' => '2026-12-26',
+            'title' => 'Hall of Fame: flag records need a map of normal size',
+            'link' => '/players/hall_of_fame/flags',
+            'items' => [
+                '**Most Flags scored and Flag Helper now have a minimum map size.** A game only counts for these two lists when the two flags of its map stand at least 40 cubes apart. Today that takes out one map, ac_toilet: its flags are 38 cubes apart, a flag is scored there every few seconds, and nobody could beat that on a normal map. Every other map stays in. For comparison: douze_ctf has 76 cubes, ac_favela 77, ac_dusk 88.',
+                'The records set on ac_toilet (53 flags, 102 steals and returns) are out of both lists, and out of the records on your player page. Those games still count for the rankings, your rating and every other list.',
+                'The distances are measured from the map files and are public with the code. A map that is not measured yet counts as big enough.',
+                '**Radar** is no longer a Hall of Fame list: the Hall of Fame is for what happens in the game. Its all-time board stays on the Radar page (cubeladder.ovh/radar). The Aim Trainer stays in the Hall of Fame.',
+            ],
+        ],
+        [
+            'date' => '2026-12-26',
+            'title' => 'Inter Games: your score survives a reconnect',
+            'link' => '/competitive',
+            'items' => [
+                '**Back after a disconnect under the same name?** The server starts you at 0 again, and until now the Inter Games counted only those new numbers. Your flags and frags from before the disconnect now count too, as they do on the server\'s own scoreboard.',
+                'The ac_gothic game of 25 December (HrC against h@ze and SoF.Joga.01) is corrected: CLA won 10 : 6, not RVSF 6 : 5. Thanks to KillerRay for reporting it.',
+            ],
+        ],
+        [
+            'date' => '2026-12-24',
+            'title' => 'The Three Kings: a cubeLadder Christmas film',
+            'link' => '/kings',
+            'items' => [
+                '**Our Christmas film is online:** three kings, one star and a company of seventeen cross the desert, the mines and the mountains. Five minutes, with real cubeLadder players in it.',
+                'Merry Christmas, cubers.',
+            ],
+        ],
+        [
+            'date' => '2026-12-24',
+            'title' => 'Clans: logos on the clan cards',
+            'link' => '/competitive/clans',
+            'items' => [
+                '**The clan cards of the Inter Games now show each clan\'s logo:** HrC, ZZ, SoF and O* today, and FTB, Wy6 and oNe as soon as they play their first clan match.',
+                'Is your clan\'s logo old or wrong? Send the new one to pola on Discord.',
+            ],
+        ],
+        [
             'date' => '2026-12-24',
             'title' => 'Clan matches: full-length games count for the clans',
             'link' => '/competitive/clans',

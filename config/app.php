@@ -533,6 +533,12 @@ return [
         // else plays on, shown without it ("ZZ|Ducky" -> "Ducky").
         'protectedTags' => ['ZZ'],
 
+        // Hall of Fame (App\Service\MapSizes): "Most Flags scored" and "Flag Helper" only count on
+        // maps whose two flags stand at least this many cubes apart (config/flag_distance.json,
+        // ac_toilet: 38). 40 takes out ac_toilet only; every other measured map has 40 or more
+        // (Pola, 2026-12-26). 0 = no minimum.
+        'hallOfFame' => ['minFlagDistance' => 40],
+
         // /run: the tabs that are open (FlagRun::TABS: 'flag', 'rungun', 'qr').
         // Flag run and Run & Gun are closed for now: no tab, and the server
         // refuses their runs and boards. Add them back here to reopen.
