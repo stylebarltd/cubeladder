@@ -116,14 +116,14 @@ $features = [
             <div class="mb-4 md:mb-0 md:flex-1">
                 <div class="mb-1 text-xs font-bold uppercase tracking-[0.3em] text-red-300">Watch</div>
                 <h2 class="flex items-center gap-2 text-2xl font-extrabold text-white"><i class="fa-brands fa-youtube text-red-500"></i> cubeLadder on YouTube</h2>
-                <p class="mt-3 text-sm text-zinc-300">Our films and clips have a home of their own now: The Three Kings, Tiebreak, the ladder up the cube, and every new one first.</p>
+                <p class="mt-3 text-sm text-zinc-300">cubeLadder is one year old, and the whole ladder came to the roof of the Cube to celebrate. Watch the Birthday Party, and find The Three Kings, Tiebreak and every new film on our channel.</p>
                 <a href="<?= $yt ?>" target="_blank" rel="noopener" class="mt-4 inline-flex items-center gap-2 rounded-lg bg-red-600 px-4 py-2 text-sm font-bold text-white transition hover:bg-red-500">
                     <i class="fa-brands fa-youtube"></i> Open the channel <i class="fa-solid fa-arrow-right"></i>
                 </a>
             </div>
-            <?php if (is_file(WWW_ROOT . 'video' . DS . 'kings.jpg')): ?>
-            <a href="https://www.youtube.com/watch?v=ZIAdQlNvlkw" target="_blank" rel="noopener" class="group relative block overflow-hidden rounded-lg border border-white/10 md:w-[26rem] md:shrink-0" aria-label="The Three Kings on YouTube">
-                <img src="/video/kings.jpg" alt="The Three Kings" width="1280" height="720" loading="lazy" class="aspect-video w-full object-cover transition group-hover:scale-[1.02]">
+            <?php if (is_file(WWW_ROOT . 'video' . DS . 'birthday.jpg')): ?>
+            <a href="https://www.youtube.com/watch?v=u6RzDhAcKd0" target="_blank" rel="noopener" class="group relative block overflow-hidden rounded-lg border border-white/10 md:w-[26rem] md:shrink-0" aria-label="Birthday Party: 1 year cubeLadder on YouTube">
+                <img src="/video/birthday.jpg" alt="Birthday Party: 1 year cubeLadder" width="1280" height="720" loading="lazy" class="aspect-video w-full object-cover transition group-hover:scale-[1.02]">
                 <span class="absolute inset-0 flex items-center justify-center bg-black/20 transition group-hover:bg-black/5">
                     <span class="flex h-14 w-14 items-center justify-center rounded-full bg-red-600/90 text-xl text-white"><i class="fa-solid fa-play"></i></span>
                 </span>

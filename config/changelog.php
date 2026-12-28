@@ -7,6 +7,15 @@
 return [
     'Changelog' => [
         [
+            'date' => '2026-12-28',
+            'title' => 'cubeLadder is one year old: the Birthday Party film',
+            'link' => '/',
+            'items' => [
+                '**One year of cubeLadder.** The whole ladder came to the roof of the Cube for a party, many in their own skins, and there is a rap about the players who are here every day and the people who run the servers.',
+                'The film is on the front page and on our YouTube channel. Thank you all for this year!',
+            ],
+        ],
+        [
             'date' => '2026-12-26',
             'title' => 'New servers on the ladder: FROZEN CUBE New York and São Paulo',
             'link' => '/live',
