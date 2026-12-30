@@ -87,6 +87,9 @@ $teamStyle = ['CLA' => ['band' => 'bg-red-600/45', 'text' => 'text-red-400'], 'R
         </div>
     </div>
 
+    <?php /* top fragger, most flags, best aim, biggest Elo gain, upset: as on the slider of /competitive */ ?>
+    <?= $this->element('comp_game_facts', ['game' => $game, 'players' => $players]) ?>
+
     <div class="grid gap-4 md:grid-cols-2">
         <?php foreach (['CLA', 'RVSF'] as $team): $rows = array_values(array_filter($players, fn($p) => $p['team'] === $team)); $sc = $scores[$team] ?? []; ?>
             <section class="overflow-hidden rounded-xl border border-white/10 bg-black/50">

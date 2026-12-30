@@ -13,6 +13,7 @@ return [
             'items' => [
                 '**A game that ends level on flags is now a draw**, 6:6 is 6:6. Until today the team with more frags got the win.',
                 'This holds for every game played so far too: those games are draws now, and everybody\'s Elo and record were worked out again from the first game.',
+                'The page of a single game now shows its highlights above the teams, as the recent games on the Inter Games page do: top fragger, most flags, best aim, biggest Elo gain, and an upset when there was one.',
             ],
         ],
         [
