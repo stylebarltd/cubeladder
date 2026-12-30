@@ -5,6 +5,7 @@ namespace App\Controller;
 
 use App\Service\CompetitiveClans;
 use App\Service\CompetitiveDisputes;
+use App\Service\CompetitiveProfile;
 use App\Service\CompetitiveRatings;
 use App\Service\CompetitiveTracker;
 use Cake\Core\Configure;
@@ -171,6 +172,23 @@ class CompetitiveController extends AppController
         $this->set('matches', $data['matches']);
     }
 
+    /**
+     * One player's Inter Games profile (CompetitiveProfile): Elo history, form, maps, team mates, opponents, games.
+     * $token = the ladder id, or "n-..." for a player without a ladder profile (CompetitiveProfile::token).
+     */
+    public function player(string $token)
+    {
+        $key = CompetitiveProfile::keyOf($token);
+        $profile = $key !== null ? (new CompetitiveProfile())->build($key, $this->isAdmin()) : null;
+        if ($profile === null) {
+            throw new NotFoundException();
+        }
+        $this->set('profile', $profile);
+        $this->set('minGames', self::MIN_GAMES);
+        $this->set('activeDays', self::ACTIVE_DAYS);
+        $this->set('viewer', $this->request->getAttribute('identity')?->id);
+    }
+
     /** comp_player_stats of these games with the profiles (Anonymous for opted-out players), by game id */
     private function gamePlayers(array $ids): array
     {
@@ -182,12 +200,17 @@ class CompetitiveController extends AppController
              LEFT JOIN players p ON p.id = s.player_id
              WHERE s.comp_game_id IN (' . implode(',', array_fill(0, count($ids), '?')) . ')
              ORDER BY s.flags DESC, s.frags DESC', $ids)->fetchAll('assoc');
+        // who has an Inter Games profile (CompetitiveProfile): a rated game, and not taken off the ranking
+        $rated = array_flip(array_column($this->fetchTable('Games')->getConnection()->execute(
+            'SELECT r.player_key FROM comp_ratings r WHERE NOT EXISTS (SELECT 1 FROM comp_hidden h WHERE h.player_key = r.player_key)')->fetchAll('assoc'), 'player_key'));
         $out = [];
         foreach ($rows as $r) {
+            $r['profile_url'] = isset($rated[$r['player_key']]) ? CompetitiveProfile::url((string)$r['player_key']) : null;
             if ($r['player_id'] && (int)$r['track'] !== 1) {
                 $r['player_id'] = null;
                 $r['name'] = 'Anonymous';
                 $r['picture'] = null;
+                $r['profile_url'] = null;
             }
             $out[$r['comp_game_id']][] = $r;
         }

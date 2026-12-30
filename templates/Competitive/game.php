@@ -110,9 +110,11 @@ $teamStyle = ['CLA' => ['band' => 'bg-red-600/45', 'text' => 'text-red-400'], 'R
                     <?php foreach ($rows as $p): $delta = $p['rating_after'] !== null ? (float)$p['rating_after'] - (float)$p['rating_before'] : null; ?>
                         <tr class="border-t border-white/5 <?= $p['at_end'] ? '' : 'text-zinc-500' ?>">
                             <td class="px-3 py-1">
-                                <?= $p['player_id']
+                                <?= $p['profile_url']
+                                    ? '<a href="' . h($p['profile_url']) . '" class="hover:text-amber-300">' . h((string)($p['profile_name'] ?? $p['name'])) . ' ' . $this->Layout->flag($p['country']) . '</a>'
+                                    : ($p['player_id']
                                     ? $this->Html->link(h((string)($p['profile_name'] ?? $p['name'])) . ' ' . $this->Layout->flag($p['country']), ['controller' => 'Players', 'action' => 'view', $p['player_id']], ['escape' => false, 'class' => 'hover:text-blue-300'])
-                                    : h($p['name']) ?>
+                                    : h($p['name'])) ?>
                                 <?php if (!$p['at_end']): ?><span class="text-[10px]" title="played <?= round((float)$p['share'] * 100) ?>% of the game">left</span><?php endif; ?>
                             </td>
                             <?php if ($flagMode): ?><td class="px-2 py-1 text-right font-mono"><?= (int)$p['flags'] ?></td><?php endif; ?>

@@ -213,6 +213,11 @@ endif;
                         ['controller' => 'Messages', 'action' => 'send', $player->id],
                         ['escape' => false, 'class' => 'rounded-lg border border-blue-400/50 bg-black/40 px-4 py-2 text-sm font-semibold text-blue-300 hover:bg-blue-500/20 transition']) ?>
                 <?php endif; ?>
+                <?php if ((int)$player->track === 1 && \App\Service\CompetitiveProfile::has((string)$player->id)): ?>
+                    <!-- the player's Inter Games profile (clan match servers), apart from this one -->
+                    <a href="<?= h(\App\Service\CompetitiveProfile::url((string)$player->id)) ?>"
+                       class="rounded-lg border border-amber-300/50 bg-black/40 px-4 py-2 text-sm font-semibold text-amber-300 transition hover:bg-amber-500/20"><i class="fa-solid fa-crown mr-1" aria-hidden="true"></i> Inter Games profile</a>
+                <?php endif; ?>
                 <?php if ((int)$player->track === 1): ?>
                     <?= $this->element('player_card_share', [
                         'url' => $site . '/players/view/' . $player->id,

@@ -7,6 +7,18 @@
 return [
     'Changelog' => [
         [
+            'date' => '2026-12-30',
+            'title' => 'Inter Games: every player has a profile of their own',
+            'link' => '/competitive',
+            'items' => [
+                '**A click on a name on the Inter Games pages now opens the player\'s Inter Games profile**, apart from the ladder profile: only the games on the clan match servers.',
+                'On it: the Elo game by game from the first one, form and streaks, the record as favourite, as underdog and in close games, the biggest upset, every map with its record, team sizes, sides and servers.',
+                '**Team mates and opponents**: who you won most with, your favourite opponent and your nemesis, and the record with and against everyone you played.',
+                'Personal bests, games a week, and the match log with the Elo change of every game. Players without a ladder profile have one too.',
+                'The ladder profile gets an "Inter Games profile" button, and the Inter Games profile leads back to it.',
+            ],
+        ],
+        [
             'date' => '2026-12-28',
             'title' => 'cubeLadder is one year old: the Birthday Party film',
             'link' => '/',

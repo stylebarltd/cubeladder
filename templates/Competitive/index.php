@@ -59,14 +59,12 @@ $signed = fn(float $v, int $d = 1) => ($v >= 0 ? '+' : '&minus;') . number_forma
 // The QR hunt name colour fills the cell or card around it: $nameCell
 $nameLink = function (array $r, string $class = '') use ($name, $profiles): string {
     $style = $profiles['styles'][(string)$r['player_id']] ?? null;
+    // to the player's Inter Games profile (CompetitiveProfile); the hover card is the ladder profile's
+    $html = '<a href="' . h(\App\Service\CompetitiveProfile::url((string)$r['player_key'])) . '" class="truncate font-semibold hover:text-amber-300 ' . $class . '"'
+        . ($r['player_id'] ? ' data-hover-card="/players/hover-card/' . h($r['player_id']) . '"' : '') . '>' . h($name($r)) . '</a>';
     if (!$r['player_id']) {
-        return '<span class="truncate font-semibold ' . $class . '">' . h($name($r)) . '</span>';
+        return $html;
     }
-    $html = $this->Html->link(h($name($r)), ['controller' => 'Players', 'action' => 'view', $r['player_id']], [
-        'escape' => false,
-        'class' => 'truncate font-semibold hover:text-blue-300 ' . $class,
-        'data-hover-card' => '/players/hover-card/' . $r['player_id'],
-    ]);
     $html .= $r['country'] ? '<span class="shrink-0">' . $this->Layout->flag($r['country']) . '</span>' : '';
 
     return $html . (!empty($style['gold']) ? $this->element('qr_gold_badge') : '');
@@ -393,7 +391,10 @@ $metals = [['1st place', 'text-yellow-300', 'border-t-yellow-300', 'ring-yellow-
                                                             $ir = $p['ind_rating'] !== null ? (float)$p['ind_rating'] : null; ?>
                                                             <tr class="<?= $p['at_end'] ? '' : 'text-zinc-400' ?>">
                                                                 <td class="whitespace-nowrap px-1.5 py-1 sm:px-2">
-                                                                    <?php if ($p['player_id']): ?>
+                                                                    <?php if ($p['profile_url']): ?>
+                                                                        <a href="<?= h($p['profile_url']) ?>" class="hover:text-amber-300"<?= $p['player_id'] ? ' data-hover-card="/players/hover-card/' . h($p['player_id']) . '"' : '' ?>><?= h((string)($p['profile_name'] ?? $p['name'])) ?></a>
+                                                                        <?= $this->Layout->flag($p['country']) ?>
+                                                                    <?php elseif ($p['player_id']): ?>
                                                                         <?= $this->Html->link(h((string)($p['profile_name'] ?? $p['name'])), ['controller' => 'Players', 'action' => 'view', $p['player_id']],
                                                                             ['escape' => false, 'class' => 'hover:text-blue-300', 'data-hover-card' => '/players/hover-card/' . $p['player_id']]) ?>
                                                                         <?= $this->Layout->flag($p['country']) ?>
