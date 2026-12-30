@@ -881,6 +881,25 @@ class AcLogParser
     // -------------------------------
     // Timestamp parsing
     // -------------------------------
+    /**
+     * What a line's month does to the year, coming from the month of the line before:
+     * +1 when the month went down (December -> January, the year changed);
+     * -1 when a January line is followed by a late December one (written a moment after
+     * midnight of New Year: without this the next January line would add a second year);
+     * 0 otherwise.
+     */
+    public static function yearStep(?int $previousMonth, int $month): int
+    {
+        if ($previousMonth === null) {
+            return 0;
+        }
+        if ($previousMonth === 1 && $month === 12) {
+            return -1;
+        }
+
+        return $month < $previousMonth ? 1 : 0;
+    }
+
     public function parseTimestamp(string $line): ?array
     {
         // Extract date/time + rest
@@ -893,44 +912,23 @@ class AcLogParser
             return null;
         }
 
-        // Parse timestamp without year
-        $dt = Chronos::createFromFormat('M j H:i:s', $m[1]);
-        if ($dt === false) {
+        // The log lines carry no year: it starts as the year of the file (see
+        // LogProcessorService::yearStateAt for a resumed file) and follows the months.
+        // The month comes first, so that the date is read in its own year
+        // (read without one, 29 February became 1 March in every year that has none).
+        $month = (int)date_parse_from_format('M', substr($m[1], 0, 3))['month'];
+        if ($month < 1) {
+            echo "Failed reading the month from: {$m[1]}";
+            return null;
+        }
+        $this->year += self::yearStep($this->previousMonth, $month);
+        $this->previousMonth = $month;
+
+        $fullDate = Chronos::createFromFormat('Y M j H:i:s', $this->year . ' ' . $m[1]);
+        if ($fullDate === false) {
             echo "Failed creating chronos time from: {$m[1]}";
             return null;
         }
-
-        $month = (int)$dt->month;
-
-        /*
-         * CASE 1:
-         * First parsed line.
-         * If parsed month is smaller than baseMonth,
-         * we already crossed into next year.
-         */
-        if ($this->previousMonth === $this->baseMonth && $month < $this->baseMonth) {
-            $this->year++;
-        }
-
-        /*
-         * CASE 2:
-         * Normal rollover inside log stream (Dec -> Jan)
-         */
-        elseif ($this->previousMonth !== null && $month < $this->previousMonth) {
-            $this->year++;
-        }
-
-        $this->previousMonth = $month;
-
-        // Build full datetime with corrected year
-        $fullDate = Chronos::create(
-            $this->year,
-            $dt->month,
-            $dt->day,
-            $dt->hour,
-            $dt->minute,
-            $dt->second
-        );
         // stored as wall time of the storage zone (LinkLiveStatsCommand::DEFAULT_TZ)
         if ($this->logTz) {
             $local = (new \DateTimeImmutable($fullDate->format('Y-m-d H:i:s'), $this->logTz))

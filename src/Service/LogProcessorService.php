@@ -130,6 +130,10 @@ class LogProcessorService
         $date = $this->dateFromLogFilename($fileIdentifier);
         $baseYear = (int)$date->format('Y');
         $baseMonth = (int)$date->format('n');
+        // a resumed file: the year and month the log is in at the start offset, not at its first line
+        if ($startOffset > 0) {
+            [$baseYear, $baseMonth] = self::yearStateAt($fp, $lastSafeOffset, $baseYear, $baseMonth);
+        }
         $this->acLogParser = new AcLogParser($baseYear, $baseMonth);
         $this->acLogParser->setServerName($server);
 
@@ -151,6 +155,40 @@ class LogProcessorService
 
         return [$lastSafeOffset, $inode, $linesParsed, $filesize, $result];
 
+    }
+
+    /**
+     * The year and month a log is in at a byte offset. Its lines carry no year and the file
+     * name only dates its first line, so a parse that resumes in the middle has to know how
+     * many times the year changed before that point: one line is read every 64 KB from the
+     * start and the changes are counted the way the parser does (AcLogParser::yearStep).
+     * The file position is left where it was.
+     *
+     * @param resource $fp
+     * @return array{0: int, 1: int} year, month
+     */
+    public static function yearStateAt($fp, int $offset, int $year, int $month): array
+    {
+        static $months = ['Jan' => 1, 'Feb' => 2, 'Mar' => 3, 'Apr' => 4, 'May' => 5, 'Jun' => 6,
+            'Jul' => 7, 'Aug' => 8, 'Sep' => 9, 'Oct' => 10, 'Nov' => 11, 'Dec' => 12];
+        $back = ftell($fp);
+        for ($pos = 0; $pos < $offset; $pos += 65536) {
+            fseek($fp, $pos);
+            if ($pos > 0) {
+                fgets($fp); // the rest of a cut line
+            }
+            // the first line with a timestamp from here (a few may have none)
+            for ($try = 0; $try < 20 && ftell($fp) < $offset && ($line = fgets($fp)) !== false; $try++) {
+                if (preg_match('/^([A-Z][a-z]{2})\s+\d{1,2}\s+\d{2}:\d{2}:\d{2}/', $line, $m) && isset($months[$m[1]])) {
+                    $year += AcLogParser::yearStep($month, $months[$m[1]]);
+                    $month = $months[$m[1]];
+                    break;
+                }
+            }
+        }
+        fseek($fp, $back);
+
+        return [$year, $month];
     }
 
     /**
