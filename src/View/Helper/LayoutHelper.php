@@ -161,9 +161,12 @@ class LayoutHelper extends Helper
         // Remove version numbers (3.0, 5.1 etc)
         $name = preg_replace('/[_-]\d+(\.\d+)?/', '', $name);
 
-        // Remove standalone numbers at beginning or end
+        // Remove standalone numbers at beginning or end; a number written onto the name is the map's
+        // number and stays: ac_desert, ac_desert2 and ac_desert3 are three maps ("Desert 3")
         $name = preg_replace('/^\d+[_-]?/', '', $name);
-        $name = preg_replace('/[_-]?\d+$/', '', $name);
+        $name = preg_match('/^[a-z]+\d+$/', $name)
+            ? preg_replace('/(\d+)$/', ' $1', $name)
+            : preg_replace('/[_-]?\d+$/', '', $name);
 
         // Remove gamemode words
         $name = preg_replace('/\b(ctf|tdm|dm)\b/', '', $name);

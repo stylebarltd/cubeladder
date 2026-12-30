@@ -8,6 +8,14 @@ return [
     'Changelog' => [
         [
             'date' => '2026-12-30',
+            'title' => 'Maps keep their number: Desert 3 is not Desert',
+            'link' => '/maps',
+            'items' => [
+                'ac_desert, ac_desert2 and ac_desert3 are three different maps, but all of them showed as "Desert". A number that is part of a map\'s name is shown now, everywhere on the site: Desert 3, Dust 2, Arctic 2, Hangar 18.',
+            ],
+        ],
+        [
+            'date' => '2026-12-30',
             'title' => 'Inter Games: level on flags is a draw',
             'link' => '/competitive',
             'items' => [
