@@ -5,7 +5,9 @@ namespace App\Service;
 
 use App\Controller\CompetitiveController;
 use Cake\Core\Configure;
+use App\View\Helper\LayoutHelper;
 use Cake\Datasource\ConnectionManager;
+use Cake\View\View;
 
 /**
  * What the Inter Games link preview pictures show (CompetitiveCardImage),
@@ -214,6 +216,84 @@ class CompetitiveCards
 
         return ['Inter Games · cubeLadder',
             ($top ? implode(', ', $top) . '. ' : '') . 'The Elo ladder of AssaultCube clan matches: every game, line-up and rating change.'];
+    }
+
+    /**
+     * A player's card, from their Inter Games profile (CompetitiveProfile::build):
+     * who, where they stand, the Elo and its course, the record, five numbers, the form.
+     */
+    public static function player(array $profile): array
+    {
+        $p = $profile['player'];
+        $st = $profile['standing'];
+        $t = $profile['totals'];
+        $games = max(1, (int)$p['games']);
+        $status = match ($st['status']) {
+            'ranked' => 'RANK #' . $st['rank'] . ' OF ' . $st['of'],
+            'provisional' => 'PROVISIONAL · ' . (int)$p['games'] . ' OF ' . CompetitiveController::MIN_GAMES . ' GAMES',
+            'hidden' => 'OFF THE RANKING',
+            default => 'INACTIVE',
+        };
+        // the Elo after each rated game, from the start value; a long course thinned out to 160 points
+        $course = array_merge([CompetitiveRatings::START], array_column($profile['history'], 'rating'));
+        if (count($course) > 160) {
+            $last = count($course) - 1;
+            $course = array_map(fn($i) => $course[(int)round($i * $last / 159)], range(0, 159));
+        }
+        // home ground: the best map by wins, from the same number of games as on the profile page
+        $need = CompetitiveProfile::need((int)$p['games']);
+        $home = null;
+        foreach ($profile['maps'] as $m) {
+            if ($m['games'] >= $need && ($home === null || $m['win_pct'] > $home['win_pct'])) {
+                $home = $m;
+            }
+        }
+        $layout = new LayoutHelper(new View());
+        // behind the card: the home ground, else the map they played most
+        $mapFile = null;
+        foreach (array_filter([$home['key'] ?? null, $profile['maps'][0]['key'] ?? null]) as $map) {
+            $file = LayoutHelper::mapPicture((string)$map);
+            if ($file !== null) {
+                $mapFile = WWW_ROOT . 'img/maps/' . $file;
+                break;
+            }
+        }
+        $vs = round($profile['odds']['score'] - $profile['odds']['expected'], 1) + 0.0;
+
+        return [
+            'name' => (string)$p['display'],
+            'picture' => self::picture($p['picture'] ?? null),
+            'clan' => $profile['clan'],
+            'status' => $status,
+            'top' => $st['top_pct'] !== null && $st['of'] >= 10 ? 'TOP ' . $st['top_pct'] . '%' : null,
+            'elo' => (int)round((float)$p['rating']),
+            'peak' => (int)round((float)$p['peak']),
+            'record' => [(int)$p['wins'], (int)$p['draws'], (int)$p['losses']],
+            'wins_pct' => (int)round((int)$p['wins'] / $games * 100),
+            'games' => (int)$p['games'],
+            'course' => array_map(fn($v) => (int)round((float)$v), $course),
+            'tiles' => [
+                ['K/D', number_format($t['kd'], 2), null],
+                ['FLAGS A GAME', $t['flags_per_game'] !== null ? number_format($t['flags_per_game'], 1) : '–', null],
+                ['DAMAGE RATE', $t['dmg'] !== null ? round($t['dmg']) . '%' : '–', null],
+                ['INDIVIDUAL', $p['ind_rating'] !== null ? number_format((float)$p['ind_rating'], 1) : '–',
+                    $p['ind_rating'] === null ? null : ((float)$p['ind_rating'] >= 6 ? 'up' : ((float)$p['ind_rating'] < 4 ? 'down' : null))],
+                ['AGAINST THE ODDS', ($vs >= 0 ? '+' : '−') . number_format(abs($vs), 1), $vs > 0 ? 'up' : ($vs < 0 ? 'down' : null)],
+            ],
+            'form' => array_column($profile['form']['last'], 'result'),
+            'home' => $home ? [$layout->cleanMapName((string)$home['key']) ?: (string)$home['key'], (int)round($home['win_pct'])] : null,
+            'background' => $mapFile,
+            'footer' => 'cubeladder.ovh/competitive',
+            'season' => Season::at() ? Season::label() : null,
+        ];
+    }
+
+    /** The words of a player's preview: [title, description] */
+    public static function playerText(array $card): array
+    {
+        return [$card['name'] . ' · Inter Games',
+            sprintf('Elo %d · %s · %d W %d D %d L in %d Inter Games · peak %d', $card['elo'], ucfirst(strtolower($card['status'])),
+                $card['record'][0], $card['record'][1], $card['record'][2], $card['games'], $card['peak'])];
     }
 
     /** A player's picture file (webroot/img/players), or null */

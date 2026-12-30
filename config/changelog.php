@@ -34,6 +34,7 @@ return [
                 '**Team mates and opponents**: who you won most with, your favourite opponent and your nemesis, and the record with and against everyone you played.',
                 'Personal bests, games a week, and the match log with the Elo change of every game. Players without a ladder profile have one too.',
                 'The ladder profile gets an "Inter Games profile" button, and the Inter Games profile leads back to it.',
+                '**Share your profile**: the "Share this profile" button gives you a card with your rank, Elo, its course game by game, your record and your form. A link to your profile shows that card in Discord, WhatsApp and the others.',
             ],
         ],
         [

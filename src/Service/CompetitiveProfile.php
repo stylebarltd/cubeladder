@@ -64,6 +64,12 @@ class CompetitiveProfile
         return '/competitive/player/' . self::token($key);
     }
 
+    /** Best / worst map, partner and opponent are named from this many games: 3, more for a player with many games (10 from 250 on) */
+    public static function need(int $games): int
+    {
+        return max(self::MIN_TOGETHER, min(10, (int)round($games / 25)));
+    }
+
     /** Has this ladder player a rated Inter Game? For the button on the ladder profile. */
     public static function has(string $playerId): bool
     {

@@ -145,6 +145,19 @@ class PreviewsController extends AppController
             fn() => (new CompetitiveCardImage())->game($card), 'CompetitiveCardImage');
     }
 
+    /** One player's Inter Games profile (CompetitiveProfile): rank, Elo and its course, record, form */
+    public function competitivePlayer(string $token): Response
+    {
+        $key = CompetitiveController::isPublic() ? \App\Service\CompetitiveProfile::keyOf($token) : null;
+        $profile = $key !== null ? (new \App\Service\CompetitiveProfile())->build($key) : null;
+        if (!$profile) {
+            throw new NotFoundException();
+        }
+        $card = CompetitiveCards::player($profile);
+
+        return $this->picture('comp-player-' . md5($key), $card, fn() => (new CompetitiveCardImage())->player($card), 'CompetitiveCardImage');
+    }
+
     /**
      * Serve a cached picture, drawing it when its content or the drawing
      * code changed.

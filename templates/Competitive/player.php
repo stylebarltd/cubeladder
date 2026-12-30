@@ -22,18 +22,26 @@ $start = (int)CompetitiveRatings::START;
 $elo = (int)round((float)$p['rating']);
 $you = $viewer && $p['player_id'] === $viewer;
 // best / worst map, partner and opponent are named from this many games: 3, more for a player with many games (10 from 250 on)
-$need = max(CompetitiveProfile::MIN_TOGETHER, min(10, (int)round((int)$p['games'] / 25)));
+$need = CompetitiveProfile::need((int)$p['games']);
 
 $this->assign('title', $p['display'] . ' · Inter Games · cubeLadder');
 $ogSite = rtrim((string)\Cake\Core\Configure::read('Ladder.discord.site') ?: 'https://cubeladder.ovh', '/');
-$ogText = sprintf('Elo %d%s · %d W %d D %d L in %d Inter Games', $elo,
-    $st['rank'] ? ' · #' . $st['rank'] . ' of ' . $st['of'] : '', (int)$p['wins'], (int)$p['draws'], (int)$p['losses'], (int)$p['games']);
+// link preview: the player's card (CompetitiveCardImage); a new picture URL when anything on it changes
+$ogCard = \App\Service\CompetitiveCards::player($profile);
+[$ogTitle, $ogText] = \App\Service\CompetitiveCards::playerText($ogCard);
+$ogVersion = substr(md5((string)json_encode($ogCard)), 0, 8);
+$ogUrl = $ogSite . CompetitiveProfile::url($profile['key']);
+$cardUrl = '/previews/competitive_player/' . CompetitiveProfile::token($profile['key']) . '?v=' . $ogVersion;
 $this->start('meta'); ?>
     <meta property="og:type" content="profile">
     <meta property="og:site_name" content="cubeLadder">
-    <meta property="og:title" content="<?= h($p['display'] . ' · Inter Games') ?>">
+    <meta property="og:title" content="<?= h($ogTitle) ?>">
     <meta property="og:description" content="<?= h($ogText) ?>">
-    <meta property="og:url" content="<?= h($ogSite . CompetitiveProfile::url($profile['key'])) ?>">
+    <meta property="og:url" content="<?= h($ogUrl) ?>">
+    <meta property="og:image" content="<?= h($ogSite . $cardUrl) ?>">
+    <meta property="og:image:width" content="<?= \App\Service\CompetitiveCardImage::WIDTH ?>">
+    <meta property="og:image:height" content="<?= \App\Service\CompetitiveCardImage::HEIGHT ?>">
+    <meta name="twitter:card" content="summary_large_image">
     <meta name="description" content="<?= h($ogText) ?>">
 <?php $this->end();
 
@@ -93,8 +101,9 @@ $statusChip = match ($st['status']) {
 <div class="mx-auto flex w-full max-w-6xl flex-col gap-8 px-4 py-6 md:px-10 md:py-8">
 
     <!-- Who, where they stand, the Elo -->
-    <header class="<?= $panel ?> relative overflow-hidden border-l-4 border-l-amber-400">
-        <div aria-hidden="true" class="pointer-events-none absolute -right-4 -top-10 select-none text-[220px] font-extrabold leading-none text-amber-400/[0.06]"><?= $st['rank'] ? '#' . $st['rank'] : 'ELO' ?></div>
+    <?php /* no overflow-hidden on the header: the share menu hangs out of it; the big rank behind is clipped by its own box */ ?>
+    <header class="<?= $panel ?> relative z-20 border-l-4 border-l-amber-400">
+        <div aria-hidden="true" class="pointer-events-none absolute inset-0 overflow-hidden"><div class="absolute -right-4 -top-10 select-none text-[220px] font-extrabold leading-none text-amber-400/[0.06]"><?= $st['rank'] ? '#' . $st['rank'] : 'ELO' ?></div></div>
         <div class="relative flex flex-col gap-6 p-5 md:p-7 lg:flex-row lg:items-end lg:justify-between">
             <div class="flex min-w-0 items-center gap-5">
                 <div class="relative shrink-0">
@@ -123,6 +132,18 @@ $statusChip = match ($st['status']) {
                     <div class="text-sm text-zinc-400">
                         First game <?= h($day($profile['first_game_at'])) ?> &middot; last game <?= h($day((string)$p['last_game_at'])) ?>
                     </div>
+                    <?php /* share: the link shows the player's card as its preview (not for a player off the ranking) */ ?>
+                    <?php if (!$profile['hidden']): ?>
+                        <div>
+                            <?= $this->element('comp_share', [
+                                'url' => $ogUrl . '?v=' . $ogVersion,
+                                'card' => $cardUrl,
+                                'text' => $p['display'] . ' on the Inter Games ladder: Elo ' . $elo . ($st['rank'] ? ', rank #' . $st['rank'] : ''),
+                                'file' => 'cubeladder-inter-games-' . (preg_replace('/[^A-Za-z0-9_-]+/', '_', (string)$p['display']) ?: 'player') . '.jpg',
+                                'label' => 'Share this profile',
+                            ]) ?>
+                        </div>
+                    <?php endif; ?>
                 </div>
             </div>
             <div class="flex shrink-0 items-end gap-6 lg:gap-8">

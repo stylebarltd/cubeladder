@@ -13,6 +13,8 @@ namespace App\Service;
  *             headline and the man of the match at the bottom
  *   ladder()  the Elo ladder: the top 3 as a podium with their pictures,
  *             #4 - #10 as a list and the latest game
+ *   player()  one player's Inter Games profile: picture, rank, Elo and its
+ *             course game by game, the record, five numbers and the form
  *
  * The data comes from CompetitiveCards.
  */
@@ -231,6 +233,136 @@ class CompetitiveCardImage extends HallOfFameImage
             $this->text('LATEST GAME', $left, $y + 32, 13, $this->bold, self::GOLD, false);
             $x = $left + $this->width('LATEST GAME', 13, $this->bold) + 18;
             $this->text($this->fit((string)$c['latest'], 19, $right - $x), $x, $y + 34, 19, $this->bold, self::WHITE);
+        });
+
+        return $this->finish((string)($c['footer'] ?? 'cubeladder.ovh/competitive'));
+    }
+
+    /**
+     * @param array $c name, picture (file|null), clan (string|null), status, top (string|null), elo, peak,
+     *   record [W, D, L], wins_pct, games, course (list of Elo values, oldest first), tiles: five of
+     *   [label, value, 'up'|'down'|null], form (list of W / D / L, oldest first), home ([map, win %]|null),
+     *   background (file|null), footer, season (string|null)
+     * @return string JPEG bytes
+     */
+    public function player(array $c): string
+    {
+        $w = self::WIDTH;
+        $pad = 44;
+        $this->start($c['background'] ?? null, 'PLAYER FILE', $c['season'] ?? null);
+
+        // the picture in a gold frame, the clan under it
+        $av = 168;
+        $this->rect($pad, 92, $av + 8, $av + 8, self::GOLD, 0);
+        $this->avatar($c['picture'] ?? null, (string)$c['name'], $pad + 4, 96, $av);
+        if (!empty($c['clan'])) {
+            $cw = $this->width((string)$c['clan'], 15, $this->bold) + 20;
+            $this->rect($pad + 4, 96 + $av - 30, $cw, 30, self::GOLD, 0);
+            $this->text((string)$c['clan'], $pad + 14, 96 + $av - 9, 15, $this->bold, [0, 0, 0], false);
+        }
+
+        // the Elo, right
+        $elo = (string)$c['elo'];
+        $ew = $this->width($elo, 100, $this->bold);
+        $this->text($elo, $w - $pad - $ew, 206, 100, $this->bold, self::GOLD);
+        $this->text('ELO', $w - $pad - $ew + 6, 94, 14, $this->bold, self::LIGHT, false);
+        $peak = 'peak ' . $c['peak'];
+        $this->text($peak, $w - $pad - $this->width($peak, 17, $this->regular), 242, 17, $this->regular, self::LIGHT);
+
+        // name, where they stand, the record
+        $nx = $pad + $av + 36;
+        $nw = $w - $pad - $ew - 40 - $nx;
+        $size = 50;
+        while ($size > 30 && $this->width((string)$c['name'], $size, $this->bold) > $nw) {
+            $size -= 2;
+        }
+        $this->text($this->fit((string)$c['name'], $size, $nw), $nx, 148, $size, $this->bold, self::WHITE);
+        $sw = $this->width((string)$c['status'], 15, $this->bold) + 24;
+        $this->rect($nx, 168, $sw, 32, self::GOLD, 0);
+        $this->text((string)$c['status'], $nx + 12, 190, 15, $this->bold, [0, 0, 0], false);
+        if (!empty($c['top'])) {
+            $this->rect($nx + $sw + 10, 168, $this->width((string)$c['top'], 15, $this->bold) + 24, 32, [0, 0, 0], 50);
+            $this->text((string)$c['top'], $nx + $sw + 22, 190, 15, $this->bold, self::WHITE, false);
+        }
+        [$won, $drawn, $lost] = $c['record'];
+        $x = $nx;
+        foreach ([[$won . ' W', self::GREEN], ['  ·  ' . $drawn . ' D  ·  ', self::LIGHT], [$lost . ' L', self::RED],
+                  ['     ' . $c['wins_pct'] . '% wins  ·  ' . $c['games'] . ' games', self::LIGHT]] as [$part, $color]) {
+            $this->text($part, $x, 240, 20, $this->bold, $color);
+            $x += $this->width($part, 20, $this->bold);
+        }
+        // won / drawn / lost as one bar
+        $bw = min($nw, 520);
+        $total = max(1, $won + $drawn + $lost);
+        $a = (int)round($bw * $won / $total);
+        $b = (int)round($bw * $drawn / $total);
+        $this->rect($nx, 254, $a, 8, self::GREEN, 0);
+        $this->rect($nx + $a, 254, $b, 8, self::MUTED, 0);
+        $this->rect($nx + $a + $b, 254, $bw - $a - $b, 8, [185, 28, 28], 0);
+
+        // the Elo, game by game
+        [$cx, $cy, $cw, $ch] = [$pad, 286, $w - 2 * $pad, 138];
+        $this->rect($cx, $cy, $cw, $ch, [0, 0, 0], 46);
+        $course = array_values($c['course']);
+        $n = count($course);
+        if ($n > 1) {
+            $lo = min($course) - 12;
+            $hi = max($course) + 12;
+            $px = fn(int $i) => $cx + 18 + (int)round($i / ($n - 1) * ($cw - 36));
+            $py = fn(float $v) => $cy + 14 + (int)round((1 - ($v - $lo) / max(1, $hi - $lo)) * ($ch - 28));
+            // the starting line
+            $sy = $py(CompetitiveRatings::START);
+            for ($dx = $cx + 18; $dx < $cx + $cw - 18; $dx += 18) {
+                $this->rect($dx, $sy, 10, 2, self::GOLD, 70);
+            }
+            $this->text((string)(int)CompetitiveRatings::START, $cx + 22, $sy - 6, 12, $this->regular, self::GOLD, false);
+            // the area under the line, then the line
+            $poly = [$px(0), $cy + $ch - 2];
+            foreach ($course as $i => $v) {
+                $poly[] = $px($i);
+                $poly[] = $py($v);
+            }
+            array_push($poly, $px($n - 1), $cy + $ch - 2);
+            imagefilledpolygon($this->im, $poly, imagecolorallocatealpha($this->im, 245, 158, 11, 100));
+            imageantialias($this->im, false);
+            imagesetthickness($this->im, 3);
+            $gold = imagecolorallocate($this->im, ...self::GOLD);
+            for ($i = 1; $i < $n; $i++) {
+                imageline($this->im, $px($i - 1), $py($course[$i - 1]), $px($i), $py($course[$i]), $gold);
+            }
+            imagesetthickness($this->im, 1);
+            imagefilledellipse($this->im, $px($n - 1), $py($course[$n - 1]), 14, 14, $gold);
+        }
+
+        // five numbers
+        $gap = 10;
+        $tw = (int)(($w - 2 * $pad - 4 * $gap) / 5);
+        foreach (array_values($c['tiles']) as $i => [$label, $value, $dir]) {
+            $tx = $pad + $i * ($tw + $gap);
+            $this->rect($tx, 434, $tw, 60, [0, 0, 0], 46);
+            $this->text((string)$label, $tx + 14, 456, 12, $this->bold, self::LIGHT, false);
+            $this->text((string)$value, $tx + 14, 486, 24, $this->bold, $dir === 'up' ? self::GREEN : ($dir === 'down' ? self::RED : self::WHITE));
+        }
+
+        // the form and the home ground
+        $this->strip(504, function (int $y, int $left, int $right) use ($c): void {
+            $this->text('FORM', $left, $y + 32, 13, $this->bold, self::GOLD, false);
+            $x = $left + $this->width('FORM', 13, $this->bold) + 16;
+            foreach ($c['form'] as $res) {
+                $this->rect($x, $y + 12, 28, 28, $res === 'W' ? [34, 197, 94] : ($res === 'L' ? [220, 38, 38] : [113, 113, 122]), 0);
+                $this->text((string)$res, $x + (int)((28 - $this->width((string)$res, 14, $this->bold)) / 2), $y + 32, 14, $this->bold,
+                    $res === 'L' ? self::WHITE : [0, 0, 0], false);
+                $x += 33;
+            }
+            if (!empty($c['home'])) {
+                $text = $c['home'][0] . '  ' . $c['home'][1] . '% wins';
+                $tw = $this->width($text, 19, $this->bold);
+                $lw = $this->width('HOME GROUND', 13, $this->bold);
+                if ($right - $tw - $lw - 18 > $x + 20) {
+                    $this->text('HOME GROUND', $right - $tw - $lw - 18, $y + 32, 13, $this->bold, self::GOLD, false);
+                    $this->text($text, $right - $tw, $y + 34, 19, $this->bold, self::WHITE);
+                }
+            }
         });
 
         return $this->finish((string)($c['footer'] ?? 'cubeladder.ovh/competitive'));
