@@ -150,8 +150,8 @@ class CompetitiveClans
                 $what = in_array($g['mode'], ['ctf', 'htf', 'tktf'], true) ? 'flags' : 'frags';
                 $winner = $g['winner'] ? ($side[$g['winner']] ?? null) : null;
                 $score = ['CLA' => (int)($sc['CLA'][$what] ?? 0), 'RVSF' => (int)($sc['RVSF'][$what] ?? 0)];
-                // For the clans a level score is a tie: 5:5 flags is 5:5, whoever has more frags (Pola, 2026-12-24).
-                // The Inter Games' own result (frags decide level flags, comp_games.winner, the Elo) is not touched.
+                // A level score is a tie: 5:5 flags is 5:5, whoever has more frags (Pola, 2026-12-24). Since 2026-12-30
+                // that is the Inter Games' own result too (CompetitiveTracker, comp_games.winner); kept for uncounted games.
                 $tie = $score['CLA'] === $score['RVSF'];
                 if ($tie) {
                     $winner = null;

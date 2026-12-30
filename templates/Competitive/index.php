@@ -642,7 +642,7 @@ $metals = [['1st place', 'text-yellow-300', 'border-t-yellow-300', 'ring-yellow-
                     played at least <?= round($minShare * 100) ?>% of the game count, and only they gain or lose.</li>
                 <li><b class="text-white">Win chance</b> = 1 / (1 + 10<sup>(their strength &minus; your strength) / 400</sup>).
                     Equal teams: 50%. A team 100 stronger: 64%; 200 stronger: 76%.</li>
-                <li><b class="text-white">Result</b>: a win is 1, a draw &frac12;, a loss 0.</li>
+                <li><b class="text-white">Result</b>: a win is 1, a draw &frac12;, a loss 0. The flags decide: level on flags is a draw, whoever has more frags.</li>
                 <li><b class="text-white">Change</b> = K &times; (result &minus; win chance). K is <?= (int)$k['new'] ?> for your first
                     <?= (int)$k['newGames'] ?> games (finding your level fast), then <?= (int)$k['normal'] ?>.
                     Back after <?= (int)$k['returnDays'] ?> days or more without a game: your Elo is where you left it, and your first

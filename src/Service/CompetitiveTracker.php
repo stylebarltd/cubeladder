@@ -415,7 +415,8 @@ class CompetitiveTracker
             }
         }
         $flagMode = in_array($modeCode, ['ctf', 'htf', 'tktf'], true);
-        $points = fn($t) => [$flagMode ? $scores[$t]['flags'] : 0, $scores[$t]['frags']];
+        // flag modes: the flags decide, and level on flags is a draw whoever has more frags (Pola, 2026-12-30)
+        $points = fn($t) => $flagMode ? $scores[$t]['flags'] : $scores[$t]['frags'];
         $cmp = $points('CLA') <=> $points('RVSF');
         $winner = $cmp > 0 ? 'CLA' : ($cmp < 0 ? 'RVSF' : null);
         // without the final scoreboard a flag of the last seconds may be missing: the game counts only when

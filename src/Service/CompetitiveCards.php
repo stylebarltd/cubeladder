@@ -96,8 +96,6 @@ class CompetitiveCards
             $headline = 'A DRAW · ' . $score['CLA'] . ' : ' . $score['RVSF'];
         } elseif ($chance !== null && $chance <= self::UPSET * 100) {
             $headline = sprintf('UPSET · %s wins with a %d%% chance', $winner, $chance);
-        } elseif ($flagMode && $diff === 0) {
-            $headline = sprintf('LEVEL ON FLAGS · %s wins on frags', $winner);
         } elseif ($flagMode && $diff === 1) {
             $headline = sprintf('DECIDED BY ONE FLAG · %s wins', $winner);
         } elseif ($flagMode && ($diff >= self::DOMINATION || min($score) === 0)) {

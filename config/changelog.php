@@ -8,6 +8,15 @@ return [
     'Changelog' => [
         [
             'date' => '2026-12-30',
+            'title' => 'Inter Games: level on flags is a draw',
+            'link' => '/competitive',
+            'items' => [
+                '**A game that ends level on flags is now a draw**, 6:6 is 6:6. Until today the team with more frags got the win.',
+                'This holds for every game played so far too: those games are draws now, and everybody\'s Elo and record were worked out again from the first game.',
+            ],
+        ],
+        [
+            'date' => '2026-12-30',
             'title' => 'Inter Games: every player has a profile of their own',
             'link' => '/competitive',
             'items' => [
