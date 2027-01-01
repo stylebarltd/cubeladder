@@ -193,7 +193,7 @@ class CompetitiveTracker
         foreach ($s['players'] as $p) {
             $team = strtoupper((string)$p['team']);
             if (isset($names[$team])) {
-                $names[$team][] = str_replace(['*', '_', '`', '|', '~'], ['\*', '\_', '\`', '\|', '\~'], (string)$p['name']);
+                $names[$team][] = DiscordLiveService::plain((string)$p['name']);
             }
         }
         $serverName = Configure::read('Ladder.servers.' . $key . '.name') ?: $key;

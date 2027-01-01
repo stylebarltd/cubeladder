@@ -969,7 +969,23 @@ class DiscordLiveService
 
     private function mdEscape(string $s): string
     {
-        return preg_replace('/([\\*_`~|\[\]])/', '\\\\$1', $s);
+        return self::plain($s);
+    }
+
+    /**
+     * A name for a Discord message, so that Discord shows its characters and
+     * formats nothing. No backslashes: phone notifications show the raw text,
+     * and "HrC\|KR" is not the player's name. The star, the backtick and an
+     * underscore at a word's edge become look-alikes; doubled bars and tildes and a link's "]("
+     * get an invisible space between them.
+     */
+    public static function plain(string $s): string
+    {
+        $s = strtr($s, ['*' => "\u{2217}", '`' => "\u{02CB}"]);
+        // An underscore inside a word formats nothing in Discord and stays.
+        $s = (string)preg_replace('/(?<![A-Za-z0-9])_|_(?![A-Za-z0-9])/', "\u{02CD}", $s);
+
+        return (string)preg_replace('/(?<=\|)(?=\|)|(?<=~)(?=~)|(?<=\])(?=\()/', "\u{200B}", $s);
     }
 
     /**
