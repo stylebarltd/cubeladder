@@ -62,6 +62,10 @@ return function (RouteBuilder $routes): void {
         $builder->redirect('/kings', 'https://www.youtube.com/watch?v=ZIAdQlNvlkw', ['status' => 302]);
         // QR codes hidden in our maps (QrHunt)
         // (the codes in the maps are uppercase, HTTPS://CUBELADDER.OVH/Q/<TOKEN>: QR alphanumeric mode keeps them small)
+        // game servers push their logs (App\Service\LogUpload)
+        $builder->connect('/upload/{server}/{filename}/{chunk}', ['controller' => 'Upload', 'action' => 'chunk'],
+            ['pass' => ['server', 'filename', 'chunk'], 'server' => '[a-z0-9-]+', 'filename' => '[^/]+', 'chunk' => '[0-9]{16}-[0-9]{16}\.part'])
+            ->setMethods(['PUT']);
         $builder->connect('/q/{token}', ['controller' => 'Qr', 'action' => 'find'], ['pass' => ['token'], 'token' => '[A-Za-z0-9]{8,24}']);
         $builder->connect('/Q/{token}', ['controller' => 'Qr', 'action' => 'find'], ['pass' => ['token'], 'token' => '[A-Za-z0-9]{8,24}']);
 

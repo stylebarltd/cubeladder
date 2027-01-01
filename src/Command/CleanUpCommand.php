@@ -89,7 +89,8 @@ class CleanUpCommand extends Command
         // player's IP) go RAW_LOG_DAYS after their last change - the importer only
         // ever reads the newest files; a profile's IP address is cleared
         // IP_KEEP_DAYS after the player's last game (it is set again on the next login).
-        $rawLogs = array_filter(glob(TMP . 'serverlog_*.txt') ?: [], fn($f) => filemtime($f) < time() - self::RAW_LOG_DAYS * 86400);
+        // (fetched ones in tmp/, pushed ones in tmp/uploads/<server>/)
+        $rawLogs = array_filter(array_merge(glob(TMP . 'serverlog_*.txt') ?: [], glob(TMP . 'uploads/*/serverlog_*.txt') ?: []), fn($f) => filemtime($f) < time() - self::RAW_LOG_DAYS * 86400);
         if (!$dry) {
             foreach ($rawLogs as $f) {
                 @unlink($f);

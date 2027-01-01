@@ -583,6 +583,9 @@ return [
             // FROZEN CUBE servers (Kayque; logs over SFTP, see process_logs.sh), both log in UTC
             'frozen-ny'        => ['name' => 'FROZEN CUBE New York',  'host' => '66.135.13.20',   'port' => 28763, 'logTz' => 'UTC'],
             'frozen-sp'        => ['name' => 'FROZEN CUBE São Paulo', 'host' => '216.238.120.84', 'port' => 28763, 'logTz' => 'UTC'],
+            // FTB Brasil (their collector pushes the log to /upload, see App\Service\LogUpload
+            // and fetch_upload_logs.sh). logTz: to be confirmed by their admin
+            'ftb-brasil'       => ['name' => 'FTB Brasil CTF',        'host' => '84.75.130.143',  'port' => 2312,  'logTz' => 'UTC'],
             // clan match / inter servers: own sidebar box on /live ('live' => false)
             // keys from the old domain shooty.me (logos, Inter Games history hang on them)
             'shooty-1111'    => ['name' => 'zzgang EU 1111',     'host' => 'zzgang.ac',    'port' => 1111, 'live' => false],
@@ -594,6 +597,13 @@ return [
             'mys-3333'       => ['name' => 'MyS 3333',           'host' => 'mysick.org',   'port' => 3333, 'live' => false],
             'xrd-5000'       => ['name' => 'xrd',                'host' => 'xrd.me',       'port' => 5000, 'live' => false],
         ],
+
+        /*
+         * Servers that push their logs to /upload (App\Service\LogUpload):
+         * server key => SHA-256 of that server's token. Set in app_local.php;
+         * make a pair with `bin/cake upload_token <server>`.
+         */
+        'upload' => [],
 
         /*
          * Other public servers for "Elsewhere in AssaultCube" on /live
@@ -644,7 +654,7 @@ return [
             'webhook' => env('DISCORD_LIVE_WEBHOOK'),
             'servers' => ['acka-custom', 'acka-nostalgic', 'acka-assault', 'acka-europa', 'chobbz-banana', 'chobbz-potato', 'barry-b',
                 'vortex-usa-west', 'vortex-usa-east', 'vortex-brazil', 'vortex-germany', 'vortex-singapore', 'vortex-uk',
-                'frozen-ny', 'frozen-sp'],
+                'frozen-ny', 'frozen-sp', 'ftb-brasil'],
             'site' => env('APP_FULL_BASE_URL', 'https://cubeladder.ovh'),
             'state' => TMP . 'discord_live.json',
             // "on air": only servers somebody plays on are shown (empty and

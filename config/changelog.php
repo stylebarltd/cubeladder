@@ -7,6 +7,15 @@
 return [
     'Changelog' => [
         [
+            'date' => '2027-01-01',
+            'title' => 'New server: FTB Brasil CTF',
+            'link' => '/live',
+            'hidden' => true,
+            'items' => [
+                '**FTB Brasil CTF** (84.75.130.143:2312) joins cubeLadder: its games count for the rankings and show in the live view.',
+            ],
+        ],
+        [
             'date' => '2026-12-30',
             'title' => 'Maps keep their number: Desert 3 is not Desert',
             'link' => '/maps',

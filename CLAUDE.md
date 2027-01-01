@@ -17,6 +17,10 @@ counted (see the table in `README.md`).
   chain (ProcessLogs → CleanUp → GeoPlayers → PlacementBonus → link_live_stats → …).
   `src/Service/AcLogParser.php` turns logs into games and per-player stats; ratings,
   milestones and achievements build on those; pages and Discord posts read them.
+- A server can also push its log to us: `PUT /upload/<server>/<file>/<offset>-<end>.part`
+  (`UploadController`, `LogUpload`), one token per server. Only the token's SHA-256 is
+  stored, in `Ladder.upload` in `config/app_local.php`; `bin/cake upload_token <server>`
+  makes one. Pushed logs land in `tmp/uploads/<server>/`, `fetch_upload_logs.sh` imports them.
 - Players are identified by their AssaultCube login (pubkey), not their name.
 - Discord: live server feeds, results, Hall of Fame changes, achievements, welcome
   message, via webhooks configured only in `config/app_local.php`.

@@ -92,9 +92,12 @@ class Application extends BaseApplication
 
             // Cross Site Request Forgery (CSRF) Protection Middleware
             // https://book.cakephp.org/5/en/security/csrf.html#cross-site-request-forgery-csrf-middleware
-            ->add(new CsrfProtectionMiddleware([
+            ->add((new CsrfProtectionMiddleware([
                 'httponly' => true,
-            ]));
+            ]))->skipCheckCallback(
+                // game servers pushing their logs: a bearer token, no cookie
+                fn($request) => str_starts_with($request->getUri()->getPath(), '/upload/'),
+            ));
 
         return $middlewareQueue;
     }

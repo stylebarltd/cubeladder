@@ -133,6 +133,9 @@ done
 # FTP servers (Barry's B server): fetch_ftp_logs.sh
 "$BASE_DIR/fetch_ftp_logs.sh" || echo "fetch_ftp_logs.sh failed!" >> "$LOGFILE"
 
+# Servers that push their logs to /upload (FTB Brasil): fetch_upload_logs.sh
+"$BASE_DIR/fetch_upload_logs.sh" || echo "fetch_upload_logs.sh failed!" >> "$LOGFILE"
+
 # Vortex servers (logs via their Cloudflare gateway): fetch_vortex_logs.sh
 "$BASE_DIR/fetch_vortex_logs.sh" || echo "fetch_vortex_logs.sh failed!" >> "$LOGFILE"
 
