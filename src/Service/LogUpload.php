@@ -37,6 +37,9 @@ class LogUpload
     /** Most bytes of one log. */
     public const MAX_FILE = 268435456;
 
+    /** Most bytes of all logs one server may have here (CleanUp frees them after 30 days). */
+    public const MAX_SERVER = 1073741824;
+
     public const SERVER = '/^[a-z0-9][a-z0-9-]{1,39}$/';
     public const FILENAME = '/^serverlog_[A-Za-z0-9_.#-]{1,100}\.txt$/';
     public const CHUNK = '/^(\d{16})-(\d{16})\.part$/';
@@ -85,6 +88,13 @@ class LogUpload
         $dir = self::dir() . $server;
         if (!is_dir($dir) && !@mkdir($dir, 0750, true) && !is_dir($dir)) {
             throw new RuntimeException('Cannot create the upload folder.');
+        }
+        $held = 0;
+        foreach (glob($dir . DS . 'serverlog_*.txt') ?: [] as $file) {
+            $held += (int)filesize($file);
+        }
+        if ($held + $length > self::MAX_SERVER) {
+            return $no(413, 'This server has too many logs here.');
         }
         $fh = fopen($dir . DS . $filename, 'c+b');
         if (!$fh) {
