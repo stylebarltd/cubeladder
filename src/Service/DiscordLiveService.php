@@ -873,7 +873,7 @@ class DiscordLiveService
 
     /**
      * Ladder rank by player id – the same ranking as the players index
-     * (this year's games, tracked players with >= 5000 points, by total
+     * (games of the last 12 months, tracked players with >= 5000 points, by total
      * score). Cached in "rankings", which ProcessLogsCommand clears after
      * every import.
      *
@@ -884,7 +884,7 @@ class DiscordLiveService
         return Cache::remember('discord_live_rank_map', function () {
             $rows = $this->fetchTable('Players')->find()
                 ->select(['Players.id', 'total_score' => 'SUM(PlayerStatsPerGame.total_score)'])
-                ->innerJoinWith('PlayerStatsPerGame.Games', fn($q) => $q->where(['Games.started_at >' => date('Y')]))
+                ->innerJoinWith('PlayerStatsPerGame.Games', fn($q) => $q->where(['Games.started_at >=' => RankingPeriod::since()]))
                 ->where(['Players.track' => 1, 'Players.cheater' => false])
                 ->groupBy(['Players.id'])
                 ->having(['SUM(PlayerStatsPerGame.total_score) >=' => 5000])

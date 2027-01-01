@@ -59,7 +59,7 @@ $stats = [
     ],
 ];
 
-// Default: rates instead of the year's totals (PlayersController::rateRanking) -
+// Default: rates instead of the totals of the last 12 months (PlayersController::rateRanking) -
 // the rate big, the total small under it; ?view=totals switches back
 if (!$totals) {
     $withTotal = fn(string $rate, $total) => $rate . '<span class="block text-[10px] font-normal text-zinc-500">' . h($total) . '</span>';
@@ -109,7 +109,7 @@ $this->start('meta'); ?>
     <meta property="og:type" content="website">
     <meta property="og:site_name" content="cubeLadder">
     <meta property="og:title" content="All Time Ranking · cubeLadder">
-    <meta property="og:description" content="The AssaultCube players of <?= date('Y') ?> by CTF rating and points - every number straight from the game servers' logs.">
+    <meta property="og:description" content="The AssaultCube players of the last 12 months by CTF rating and points - every number straight from the game servers' logs.">
     <meta property="og:url" content="<?= h($ogSite . '/players') ?>">
     <meta property="og:image" content="<?= h($ogSite . '/previews/ranking?v=' . date('YmdH')) ?>">
     <meta property="og:image:width" content="1200">
@@ -131,7 +131,7 @@ $regionLabel = $country ? Continents::countryName($country) . ' ' . $this->Layou
 $this->start('rankingFilter'); ?>
     <div class="flex items-center gap-1 rounded-lg border border-white/15 bg-black/60 p-1 text-sm backdrop-blur-[2px]" role="group" aria-label="Rates or totals">
         <a href="<?= h($viewUrl(false)) ?>" class="<?= $viewBtn(!$totals) ?>" title="Kills per 10 min, headshot / gib / slash kills in % of the kills, flags per hour, teamkills per 100 kills, points per game - sorting by them needs <?= \App\Controller\PlayersController::RATE_MIN_MINUTES / 60 ?> hours played">Rates</a>
-        <a href="<?= h($viewUrl(true)) ?>" class="<?= $viewBtn($totals) ?>" title="The totals of the year">Totals</a>
+        <a href="<?= h($viewUrl(true)) ?>" class="<?= $viewBtn($totals) ?>" title="The totals of the last 12 months">Totals</a>
     </div>
     <label class="flex items-center gap-2 rounded-lg border border-white/15 bg-black/60 px-3 py-2 text-sm backdrop-blur-[2px]">
         <i class="fa-solid fa-earth-europe text-zinc-400"></i>
@@ -163,7 +163,7 @@ $this->start('rankingFilter'); ?>
     'title' => 'All Time Ranking',
     'meta' => array_values(array_filter([
         $regionLabel ? ['fa-earth-europe', $regionLabel] : null,
-        ['fa-filter', 'min ' . number_format($minPoints) . ' pts this year'],
+        ['fa-filter', 'min ' . number_format($minPoints) . ' pts in 12 months'],
         ['fa-bolt', 'played in the last ' . \App\Utility\Activity::ACTIVE_DAYS . ' days'],
         !$totals && in_array($sort, ['points', 'kills', 'headshot', 'gibbed', 'slashed', 'scored_with_the_flag', 'teamkills'], true)
             ? ['fa-clock', 'min ' . (\App\Controller\PlayersController::RATE_MIN_MINUTES / 60) . ' h played'] : null,

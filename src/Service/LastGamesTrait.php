@@ -54,7 +54,7 @@ trait LastGamesTrait
             ->select(['id'])
             ->where(['inaccurate' => false])
             ->orderByDesc('ended_at')
-            ->where(['started_at >=' => date('Y') . '-01-01'])
+            ->where(['started_at >=' => RankingPeriod::since()])
             ->enableHydration(false)
             ->all()
             ->extract('id')

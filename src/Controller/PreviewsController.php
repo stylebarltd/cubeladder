@@ -57,7 +57,7 @@ class PreviewsController extends AppController
 
     public function ranking(): Response
     {
-        // the All Time Ranking's players (this year, 5,000+ points), by CTF
+        // the All Time Ranking's players (last 12 months, 5,000+ points), by CTF
         // rating as on the page (PlayersController::index), points as tie-break
         $rows = $this->fetchTable('Players')->find()
             ->select([
@@ -65,7 +65,7 @@ class PreviewsController extends AppController
                 'points' => 'SUM(PlayerStatsPerGame.total_score)',
                 'rating' => 'MAX(r.rating)',
             ])
-            ->innerJoinWith('PlayerStatsPerGame.Games', fn($q) => $q->where(['Games.started_at >=' => date('Y') . '-01-01']))
+            ->innerJoinWith('PlayerStatsPerGame.Games', fn($q) => $q->where(['Games.started_at >=' => \App\Service\RankingPeriod::since()]))
             ->leftJoin(['r' => 'player_ratings'], ['r.player_id = Players.id'])
             ->where(['Players.track' => 1, 'Players.cheater' => false])
             ->groupBy(['Players.id', 'Players.name'])
@@ -79,7 +79,7 @@ class PreviewsController extends AppController
 
         $card = [
             'title' => 'All Time Ranking',
-            'subtitle' => 'Top 10 by CTF rating  ·  ' . date('Y') . ', from 5,000 points',
+            'subtitle' => 'Top 10 by CTF rating  ·  last 12 months, from 5,000 points',
             'rows' => array_map(fn($r, $i) => [
                 $i + 1,
                 (string)$r['name'],

@@ -293,7 +293,7 @@ class PlayersController extends AppController
         // (fairly expensive) aggregate is cached per sort and rebuilt on
         // demand. ProcessLogsCommand clears the 'rankings' cache after ingest.
         // region filter: ?continent=europe or ?country=th (the best of a smaller pool:
-        // from REGION_MIN_POINTS this year instead of MIN_POINTS)
+        // from REGION_MIN_POINTS in the last 12 months instead of MIN_POINTS)
         $continentSlugs = array_combine(array_map(fn($n) => strtolower(str_replace(' ', '-', $n)), \App\Utility\Continents::NAMES), array_keys(\App\Utility\Continents::NAMES));
         $continent = $continentSlugs[strtolower((string)$this->request->getQuery('continent', ''))] ?? null;
         $country = preg_match('/^[a-z]{2}$/i', (string)$this->request->getQuery('country', '')) ? strtoupper((string)$this->request->getQuery('country')) : null;
@@ -328,7 +328,7 @@ class PlayersController extends AppController
         // it is recalculated after the import that clears the cache above
         $this->attachRatings($players, $sort);
 
-        // Rates (default) or the plain totals of the year (?view=totals)
+        // Rates (default) or the plain totals of the last 12 months (?view=totals)
         $totals = $this->request->getQuery('view') === 'totals';
         if (!$totals) {
             $players = $this->rateRanking($players, $sort);
@@ -348,7 +348,7 @@ class PlayersController extends AppController
         $this->set(compact('players', 'sort', 'achievementPlayers', 'continent', 'country', 'minPoints', 'regionCounts', 'totals'));
     }
 
-    /** Playing time this year to be ranked by a rate (per 10 min, % of kills, ...) */
+    /** Playing time in the last 12 months to be ranked by a rate (per 10 min, % of kills, ...) */
     public const RATE_MIN_MINUTES = 300;
 
     /**
@@ -386,17 +386,17 @@ class PlayersController extends AppController
     /** The rate sorts: 1 = highest first, -1 = lowest first */
     private const RATE_SORTS = ['points' => 1, 'kills' => 1, 'headshot' => 1, 'gibbed' => 1, 'slashed' => 1, 'scored_with_the_flag' => 1, 'teamkills' => -1];
 
-    /** Points this year to be in the All Time Ranking, and in a continent / country filter of it */
+    /** Points in the last 12 months (RankingPeriod) to be in the All Time Ranking, and in a continent / country filter of it */
     public const MIN_POINTS = 5000;
     public const REGION_MIN_POINTS = 1000;
 
     /**
-     * Everyone with $minPoints this year and their summed stats, sorted.
+     * Everyone with $minPoints in the last 12 months and their summed stats, sorted.
      */
     private function rankedPlayers(string $sort, array $order, int $minPoints): array
     {
         return Cache::remember('players_index_' . $sort . '_' . $minPoints, function () use ($order, $sort, $minPoints) {
-            // players who participated in this year's games + aggregated stats.
+            // players who participated in the games of the last 12 months + aggregated stats.
             //
             // All sums are computed in SQL. We used to eager-load every
             // PlayerStatsPerGame row (~44k entities) just to re-sum them in PHP,
@@ -437,7 +437,7 @@ class PlayersController extends AppController
                         . 'ORDER BY g2.started_at DESC LIMIT 1)',
                 ])
                 ->innerJoinWith('PlayerStatsPerGame.Games', function ($q) {
-                    return $q->where(['Games.started_at >=' => date('Y') . '-01-01']);
+                    return $q->where(['Games.started_at >=' => \App\Service\RankingPeriod::since()]);
                 })
                 ->where(['Players.track' => 1, 'Players.cheater' => false])
                 ->group(['Players.id'])
@@ -1008,7 +1008,7 @@ $gamesDataGlobal = [];        // games inside lastGameIds
         $gameIds = $this->getThisYearGameIds();
 
         $player->rankTheLast100 = $this->getPlayerRank($player->id, $theLast100GameIds);
-        // place in the All Time Ranking by points (active players with MIN_POINTS this year), 0 = not in it
+        // place in the All Time Ranking by points (active players with MIN_POINTS in the last 12 months), 0 = not in it
         $player->rankAllTime = 0;
         $place = 0;
         foreach ($this->rankedPlayers('points', ['total_score' => 'DESC'], self::MIN_POINTS) as $p) {

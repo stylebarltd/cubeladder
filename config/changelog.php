@@ -8,6 +8,15 @@ return [
     'Changelog' => [
         [
             'date' => '2027-01-01',
+            'title' => 'Rankings count the last 12 months',
+            'link' => '/players',
+            'items' => [
+                'The All Time Ranking counted the points of the calendar year, so on 1 January it was empty. It now counts **the last 12 months**: nobody starts from zero at New Year, and who stops playing still drops out after a year.',
+                'The limits stay the same: 5,000 points to be listed (1,000 with a continent or country filter), 5 hours played for the rates.',
+            ],
+        ],
+        [
+            'date' => '2027-01-01',
             'title' => 'New server: FTB Brasil CTF',
             'link' => '/live',
             'hidden' => true,

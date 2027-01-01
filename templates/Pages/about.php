@@ -11,7 +11,7 @@ $rules = [
     'Players are recognised by their <b>AssaultCube login (pubkey)</b> &ndash; name changes keep your stats. The default name <b>unarmed</b> is not tracked.',
     'Joining a game for <b>less than 3 minutes</b> does not count as a game played. Your kills and points still count.',
     'Games with <b>inaccurate data</b> do not count anywhere &ndash; they are marked &ldquo;not counted&rdquo;: flags scored against an empty team after everyone left, or team games where a team had <b>one player or none for half of the game</b>.',
-    '<b>All Time Ranking</b>: points of this year, from <b>5,000 points</b> on (<b>1,000</b> when filtered by continent or country).',
+    '<b>All Time Ranking</b>: points of the last 12 months, from <b>5,000 points</b> on (<b>1,000</b> when filtered by continent or country).',
     '<b>Inactive players</b>: no game in the last <b>' . \App\Utility\Activity::ACTIVE_DAYS . ' days</b> &ndash; out of the rankings and the CTF rating until the next game. Hall of Fame records stay, marked inactive.',
     '<b>the last 100</b>: ranking over the last 100 games played on our servers.',
     '<b>Hall of Fame</b>: best single game per category since <b>' . date('M Y', strtotime(\App\Controller\PlayersController::HOF_SINCE)) . '</b>, in games of <b>up to ' . \App\Controller\PlayersController::HOF_MAX_MINUTES . ' minutes</b> (the normal length &ndash; longer games count for everything else), plus the best round in the <a href="/play" class="text-blue-300 hover:underline">aim trainer</a>.',
