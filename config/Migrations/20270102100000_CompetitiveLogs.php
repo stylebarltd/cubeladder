@@ -26,7 +26,8 @@ class CompetitiveLogs extends BaseMigration
         }
         $t->addColumn('weapons', 'text', ['null' => true, 'default' => null])->update();
 
-        $this->table('comp_kills')
+        // general_ci as the existing tables: production would make new tables unicode_ci (joins then fail)
+        $this->table('comp_kills', ['collation' => 'utf8mb4_general_ci'])
             ->addColumn('comp_game_id', 'char', ['limit' => 36])
             ->addColumn('killer_key', 'string', ['limit' => 80])
             ->addColumn('victim_key', 'string', ['limit' => 80])
@@ -38,7 +39,7 @@ class CompetitiveLogs extends BaseMigration
             ->addIndex(['victim_key'])
             ->create();
 
-        $this->table('comp_timelines', ['id' => false, 'primary_key' => ['comp_game_id']])
+        $this->table('comp_timelines', ['id' => false, 'primary_key' => ['comp_game_id'], 'collation' => 'utf8mb4_general_ci'])
             ->addColumn('comp_game_id', 'char', ['limit' => 36])
             ->addColumn('timeline', 'text', ['limit' => \Phinx\Db\Adapter\MysqlAdapter::TEXT_LONG])
             ->create();
