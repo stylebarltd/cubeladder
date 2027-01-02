@@ -142,6 +142,31 @@ class CompetitiveController extends AppController
         $identity = $this->request->getAttribute('identity');
         $dispute = (new CompetitiveDisputes())->state($game, $identity && $this->ownsPlayer($identity) ? (string)$identity->id : null);
         $this->set(compact('game', 'players', 'clanMatch', 'dispute'));
+        // the server's log of this game (CompetitiveLogImport): who killed whom, and the scoreboard of every minute
+        $kills = $timeline = [];
+        if (!empty($game['log_file'])) {
+            $conn = $this->fetchTable('Games')->getConnection();
+            $kills = $conn->execute('SELECT killer_key, victim_key, SUM(kills) n FROM comp_kills WHERE comp_game_id = ? AND teamkill = 0
+                 GROUP BY killer_key, victim_key', [$id])->fetchAll('assoc');
+            $json = $conn->execute('SELECT timeline FROM comp_timelines WHERE comp_game_id = ?', [$id])->fetchColumn(0);
+            // names as this page shows them (the profile's name, Anonymous for opted-out players); no links
+            $shown = [];
+            $anonymous = 0;
+            foreach ($players as $p) {
+                $shown[$p['player_key']] = $p['name'] === 'Anonymous' ? 'Anonymous ' . ++$anonymous
+                    : (string)($p['player_id'] ? ($p['profile_name'] ?? $p['name']) : $p['name']);
+            }
+            foreach ($json ? (json_decode((string)$json, true) ?: []) : [] as $snap) {
+                $rows = [];
+                foreach ($snap['p'] as $r) {
+                    if (isset($shown[$r['k']])) {
+                        $rows[] = ['id' => null, 'n' => $shown[$r['k']], 'c' => null] + $r;
+                    }
+                }
+                $timeline[] = ['p' => $rows] + $snap;
+            }
+        }
+        $this->set(compact('kills', 'timeline'));
     }
 
     /** A player of the game reports its result as wrong (only results without the final scoreboard); an admin decides */

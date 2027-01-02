@@ -7,6 +7,18 @@
 return [
     'Changelog' => [
         [
+            'date' => '2027-01-02',
+            'title' => 'Inter Games: weapons, kill streaks and duels from the server logs',
+            'link' => '/competitive',
+            'items' => [
+                'The **zzgang** match servers (EU and US) now give cubeLadder their logs. A game played there shows what the live view cannot see: **kills by weapon**, headshots, gibs, knife kills, the **longest kill streak**, flags stolen, returned and lost.',
+                'The game page gets a **who killed whom** grid and the scoreboard **minute by minute**; longest streak and most headshots join the highlights row.',
+                'Your Inter Games profile gets a **From the server logs** part: your weapons, your best streak, your flag work and your **duels** against each opponent.',
+                'Games on servers without a log stay as they were (flags, frags, damage rate from the live view). The logs are used for the Inter Games only, never for the public rankings, and no chat is kept.',
+                'One match was added from the log: the 3v3 on Werk of 28 November on zzgang US, played two days before that server joined the list.',
+            ],
+        ],
+        [
             'date' => '2027-01-01',
             'title' => 'Rankings count the last 12 months',
             'link' => '/players',

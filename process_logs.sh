@@ -139,6 +139,9 @@ done
 # Vortex servers (logs via their Cloudflare gateway): fetch_vortex_logs.sh
 "$BASE_DIR/fetch_vortex_logs.sh" || echo "fetch_vortex_logs.sh failed!" >> "$LOGFILE"
 
+# Inter Games: the clan match servers' logs (Ladder.competitive.logs), into the comp_* tables only
+"$BASE_DIR/bin/cake" competitive_logs >> "$LOGFILE" 2>&1 || echo "competitive_logs failed!" >> "$LOGFILE"
+
 echo "➡ Blacklist"
 if ! "$BASE_DIR/bin/cake" blacklist >> "$LOGFILE" 2>&1; then
     echo "Blacklist failed!" >> "$LOGFILE"

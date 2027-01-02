@@ -253,6 +253,104 @@ $statusChip = match ($st['status']) {
         </dl>
     </section>
 
+    <!-- From the servers' logs: weapons, headshots, streaks, flag work, duels -->
+    <?php if ($lg = $profile['log']):
+        $weaponInfo = \App\Service\CompetitiveLogImport::WEAPONS;
+        $mainGun = (string)array_key_first($lg['weapons']);
+        $perGame = fn(int $n) => number_format($n / $lg['games'], 1) . ' a game';
+        $logTiles = [
+            ['Headshots', (string)$lg['headshots'], $perGame($lg['headshots'])],
+            ['Gibs', (string)$lg['gibs'], 'grenade and close shotgun kills'],
+            ['Knife kills', (string)$lg['knife'], $perGame($lg['knife'])],
+            ['Flags stolen', (string)$lg['stolen'], $lg['stolen'] ? round($lg['flags'] / $lg['stolen'] * 100) . '% brought home' : ''],
+            ['Flags returned', (string)$lg['returned'], $perGame($lg['returned'])],
+            ['Flags lost', (string)$lg['lost'], 'died or dropped while carrying'],
+        ];
+        $duels = array_slice($lg['duels'], 0, 8);
+        ?>
+    <section class="flex flex-col gap-3">
+        <?= $h2('From the server logs', $lg['games'] . ' of ' . $lg['of'] . ' rated games have a server log: every kill with its weapon') ?>
+        <div class="grid gap-3 md:grid-cols-3">
+            <div class="<?= $panel ?> flex flex-col gap-3 p-4">
+                <span class="<?= $label ?>">Weapons</span>
+                <?php if ($mainGun !== ''): ?>
+                    <div class="flex items-center gap-3">
+                        <?= $this->element('weapon_icon', ['key' => $weaponInfo[$mainGun][0] ?? 'crosshair', 'class' => 'h-10 w-10 shrink-0', 'alt' => '']) ?>
+                        <div>
+                            <div class="text-lg font-extrabold leading-tight"><?= h($weaponInfo[$mainGun][1] ?? $mainGun) ?></div>
+                            <div class="font-mono text-xs tabular-nums text-zinc-400"><?= round($lg['weapons'][$mainGun] / max(1, $lg['kills']) * 100) ?>% of <?= $lg['kills'] ?> kills</div>
+                        </div>
+                    </div>
+                <?php endif; ?>
+                <ul class="flex flex-col gap-1.5">
+                    <?php foreach ($lg['weapons'] as $w => $n): ?>
+                        <li class="flex items-center gap-2 text-sm">
+                            <?= $this->element('weapon_icon', ['key' => $weaponInfo[$w][0] ?? 'crosshair', 'class' => 'h-4 w-4 shrink-0', 'alt' => '']) ?>
+                            <span class="w-28 shrink-0 truncate text-zinc-300"><?= h($weaponInfo[$w][1] ?? $w) ?></span>
+                            <span aria-hidden="true" class="h-1.5 flex-1 bg-white/10"><span class="block h-full bg-amber-400" style="width:<?= round($n / max(1, $lg['kills']) * 100, 1) ?>%"></span></span>
+                            <span class="w-10 shrink-0 text-right font-mono tabular-nums"><?= $n ?></span>
+                        </li>
+                    <?php endforeach; ?>
+                </ul>
+            </div>
+            <div class="flex flex-col gap-3 md:col-span-2">
+                <?php if ($lg['streak']): [$best, $bg] = $lg['streak']; ?>
+                    <a href="<?= $gameUrl($bg['id']) ?>" class="<?= $panel ?> flex items-center gap-4 p-4 hover:border-amber-400/50">
+                        <i class="fa-solid fa-fire text-3xl text-orange-400" aria-hidden="true"></i>
+                        <div class="min-w-0 flex-1">
+                            <div class="<?= $label ?>">Longest kill streak</div>
+                            <div class="truncate text-xs text-zinc-400"><?= h($mapName($bg['map'])) ?> &middot; <?= h($bg['size']) ?> &middot; <?= h($day($bg['ended_at'])) ?></div>
+                        </div>
+                        <div class="text-right"><span class="font-mono text-4xl font-extrabold leading-none tabular-nums text-amber-300"><?= $best ?></span>
+                            <span class="text-xs text-zinc-400">kills without dying</span></div>
+                    </a>
+                <?php endif; ?>
+                <dl class="grid grid-cols-2 gap-px overflow-hidden border border-amber-400/15 bg-amber-400/15 sm:grid-cols-3">
+                    <?php foreach ($logTiles as [$name, $value, $note]): ?>
+                        <div class="flex flex-col gap-1 bg-[#0b0906] px-4 py-3.5">
+                            <dt class="<?= $label ?>"><?= h($name) ?></dt>
+                            <dd class="font-mono text-3xl font-extrabold leading-none tabular-nums"><?= h($value) ?></dd>
+                            <dd class="text-xs text-zinc-400"><?= h($note) ?></dd>
+                        </div>
+                    <?php endforeach; ?>
+                </dl>
+            </div>
+        </div>
+        <?php if ($duels): ?>
+            <div class="<?= $panel ?> overflow-x-auto">
+                <table class="w-full text-sm">
+                    <caption class="px-4 pb-1 pt-3 text-left <?= $label ?>">Duels: kills against each opponent, teamkills left out</caption>
+                    <thead class="font-mono text-[11px] uppercase tracking-wide text-zinc-400">
+                    <tr>
+                        <th class="px-4 py-1 text-left">Opponent</th>
+                        <th class="px-2 py-1 text-right">Killed</th>
+                        <th class="px-2 py-1 text-right">Killed by</th>
+                        <th class="w-2/5 px-4 py-1 text-left">Share of the duels</th>
+                    </tr>
+                    </thead>
+                    <tbody>
+                    <?php foreach ($duels as $d): $all = max(1, $d['kills'] + $d['deaths']); $share = $d['kills'] / $all * 100; ?>
+                        <tr class="border-t border-amber-400/10">
+                            <td class="px-4 py-1.5"><span class="flex min-w-0 items-center gap-1.5"><?= $d['profile']
+                                ? $person($d)
+                                : '<span class="truncate font-semibold">' . h($d['name']) . '</span>' ?></span></td>
+                            <td class="px-2 py-1.5 text-right font-mono tabular-nums text-green-400"><?= $d['kills'] ?></td>
+                            <td class="px-2 py-1.5 text-right font-mono tabular-nums text-red-400"><?= $d['deaths'] ?></td>
+                            <td class="px-4 py-1.5">
+                                <span class="flex items-center gap-2">
+                                    <span aria-hidden="true" class="flex h-1.5 flex-1 overflow-hidden bg-red-700"><span class="bg-green-500" style="width:<?= round($share, 1) ?>%"></span></span>
+                                    <span class="w-10 text-right font-mono text-xs tabular-nums text-zinc-300"><?= round($share) ?>%</span>
+                                </span>
+                            </td>
+                        </tr>
+                    <?php endforeach; ?>
+                    </tbody>
+                </table>
+            </div>
+        <?php endif; ?>
+    </section>
+    <?php endif; ?>
+
     <!-- Favourite, underdog, close games -->
     <section class="flex flex-col gap-3">
         <?= $h2('Under pressure', 'the win chance comes from both teams\' Elo before the game') ?>

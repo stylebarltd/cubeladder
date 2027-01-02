@@ -1,7 +1,7 @@
 <?php
 /**
- * The facts row of an Inter Game: top fragger, most flags, best aim, biggest
- * Elo gain, an upset. All from the stored numbers (comp_player_stats); ties
+ * The facts row of an Inter Game: top fragger, most flags, best aim, longest
+ * streak and most headshots (games with a server log), biggest Elo gain, an upset. All from the stored numbers (comp_player_stats); ties
  * name everyone. On the slider of /competitive and on the game's page.
  *
  * @var \App\View\AppView $this
@@ -37,6 +37,13 @@ $gameFacts = function (array $g, array $list, bool $flagMode): array {
     }
     if ($f = $best(fn($p) => (int)$p['shot_damage'] > 0 ? round((int)$p['damage'] / (int)$p['shot_damage'] * 100) : null)) {
         $facts[] = ['fa-solid fa-bullseye', 'Best aim', $f[0], $f[1] . '% damage rate'];
+    }
+    // from the server's log, when the game has one (CompetitiveLogImport)
+    if ($f = $best(fn($p) => (int)($p['streak'] ?? 0) > 1 ? (int)$p['streak'] : null)) {
+        $facts[] = ['fa-solid fa-fire', 'Longest streak', $f[0], $f[1] . ' kills in a row'];
+    }
+    if ($f = $best(fn($p) => (int)($p['headshots'] ?? 0) > 0 ? (int)$p['headshots'] : null)) {
+        $facts[] = ['fa-solid fa-skull', 'Most headshots', $f[0], $f[1] . ($f[1] === 1 ? ' headshot' : ' headshots')];
     }
     if ($f = $best(fn($p) => $p['rating_after'] !== null && (float)$p['rating_after'] > (float)$p['rating_before'] ? round((float)$p['rating_after'] - (float)$p['rating_before'], 1) : null)) {
         $facts[] = ['fa-solid fa-arrow-trend-up', 'Biggest Elo gain', $f[0], '+' . number_format($f[1], 1)];

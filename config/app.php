@@ -556,6 +556,12 @@ return [
             // the clans of /competitive/clans, by the tag in the players' names (CompetitiveClans):
             // who plays for a clan and the clan matches are worked out from the games
             'clans' => ['ZZ', 'HrC', 'SoF', 'O*', 'FTB', 'Wy6', 'oNe'],
+            // the log folders of clan match servers that give us their logs (CompetitiveLogImport,
+            // bin/cake competitive_logs): server key => ['url' => web listing of serverlog_*.txt files,
+            // 'tz' => the time zone the server logs in, 'match' => part of the file names to take].
+            // Set in app_local.php: the addresses hold an access token. The logs add kills, weapons,
+            // streaks and login keys to the Inter Games only, never to the public ladder.
+            'logs' => [],
         ],
 
         // /privacy: the privacy contact (an OVH mail redirect)

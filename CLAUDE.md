@@ -99,6 +99,14 @@ merge players, mark a game inaccurate. Read the source before running one.
   the next map came while the game was in its last minute. It counts when the teams are 2 flags or more apart and carries
   `comp_games.note`; closer games stay uncounted. A player of such a counted game can report the result on its page
   (`CompetitiveDisputes`, `comp_disputes`); the admin decides under Admin -> Competitive (keep, or uncount + Elo recalculated).
+- **Inter Games from server logs** (`CompetitiveLogParser`, `CompetitiveLogImport`, `bin/cake competitive_logs`, run by
+  `process_logs.sh`): clan match servers that give us their logs are listed in `Ladder.competitive.logs` in
+  `config/app_local.php` (the folder address holds an access token: never commit it; `tz` = the server's log time zone,
+  zzgang EU logs in UTC, zzgang US in America/Chicago). Only `comp_*` tables are written, never the public ladder, and no
+  chat. A log game that the live tracker saved (same server and map, start within 5 minutes) only gets the log numbers
+  added (`comp_player_stats` log columns, `comp_kills`, `comp_timelines`, `comp_games.log_file`); result and Elo stay the
+  tracker's. A game only the log has is saved as source `log` by the tracker's rules, without damage / accuracy and
+  without a Discord result post. Files are kept in `tmp/comp_logs/<server>/`; `--all` reads them again.
 - **The production webhost blocks outgoing connections** unless the port is on its firewall allowlist (at most
   30 entries, kept by Pola). A new game server needs one UDP line: its info port = game port + 1
   (`AcExtInfoService`); the game port itself is never contacted. Logs over FTP (`fetch_ftp_logs.sh`) need TCP

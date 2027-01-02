@@ -118,6 +118,12 @@ class CompetitiveProfile
                 'rated' => $isRated, 'counted' => (int)$r['counted'] === 1, 'reason' => $r['reason'], 'note' => $r['note'],
                 'result' => null, 'delta' => null, 'before' => null, 'after' => null, 'expected' => null, 'ind' => null,
                 'opp_rating' => null,
+                // from the server's log (CompetitiveLogImport), null when the game has none
+                'log' => $r['weapons'] === null ? null : [
+                    'headshots' => (int)$r['headshots'], 'gibs' => (int)$r['gibs'], 'knife' => (int)$r['knife'],
+                    'suicides' => (int)$r['suicides'], 'streak' => (int)$r['streak'], 'stolen' => (int)$r['stolen'],
+                    'returned' => (int)$r['returned'], 'lost' => (int)$r['flag_lost'],
+                    'weapons' => json_decode((string)$r['weapons'], true) ?: []],
             ];
             if ($isRated) {
                 $g['result'] = $r['winner'] === null ? 'D' : ($r['winner'] === $r['team'] ? 'W' : 'L');
@@ -156,8 +162,73 @@ class CompetitiveProfile
             'people' => $this->people($key, $rated),
             'records' => $this->records($rated),
             'weeks' => $this->weeks($rated),
+            'log' => $this->logStats($key, $rated),
             'games' => array_reverse($games),
         ];
+    }
+
+    /**
+     * What the servers' logs add, over the rated games that have one (CompetitiveLogImport): weapons,
+     * headshots, gibs, knife kills, the best streak, the flag work and the duels (who the player killed and
+     * was killed by, teamkills left out). Null when no rated game has a log.
+     */
+    private function logStats(string $key, array $rated): ?array
+    {
+        $with = array_values(array_filter($rated, fn($g) => $g['log'] !== null));
+        if (!$with) {
+            return null;
+        }
+        $out = ['games' => count($with), 'of' => count($rated), 'kills' => 0, 'frags' => 0, 'flags' => 0, 'headshots' => 0, 'gibs' => 0,
+            'knife' => 0, 'suicides' => 0, 'stolen' => 0, 'returned' => 0, 'lost' => 0, 'weapons' => [], 'streak' => null, 'duels' => []];
+        foreach ($with as $g) {
+            foreach (['headshots', 'gibs', 'knife', 'suicides', 'stolen', 'returned', 'lost'] as $c) {
+                $out[$c] += $g['log'][$c];
+            }
+            $out['frags'] += $g['frags'];
+            $out['flags'] += $g['flags'];
+            foreach ($g['log']['weapons'] as $w => $n) {
+                $out['weapons'][$w] = ($out['weapons'][$w] ?? 0) + (int)$n;
+                $out['kills'] += (int)$n;
+            }
+            if ($g['log']['streak'] > 0 && ($out['streak'] === null || $g['log']['streak'] > $out['streak'][0])) {
+                $out['streak'] = [$g['log']['streak'], $g];
+            }
+        }
+        arsort($out['weapons']);
+
+        $ids = array_column($with, 'id');
+        $in = implode(',', array_fill(0, count($ids), '?'));
+        $duels = [];
+        foreach ($this->conn->execute(
+            "SELECT killer_key, victim_key, SUM(kills) n FROM comp_kills
+             WHERE comp_game_id IN ($in) AND teamkill = 0 AND (killer_key = ? OR victim_key = ?) GROUP BY killer_key, victim_key",
+            [...$ids, $key, $key])->fetchAll('assoc') as $k) {
+            $other = $k['killer_key'] === $key ? $k['victim_key'] : $k['killer_key'];
+            if ($other === $key) {
+                continue;
+            }
+            $duels[$other] ??= ['key' => $other, 'kills' => 0, 'deaths' => 0];
+            $duels[$other][$k['killer_key'] === $key ? 'kills' : 'deaths'] += (int)$k['n'];
+        }
+        if ($duels) {
+            // names of the others, and who may be shown (as in people())
+            $keys = array_keys($duels);
+            $kin = implode(',', array_fill(0, count($keys), '?'));
+            foreach ($this->conn->execute(
+                "SELECT s.player_key, s.player_id, COALESCE(p.name, s.name) display, p.country, p.track, p.cheater,
+                        EXISTS (SELECT 1 FROM comp_hidden h WHERE h.player_key = s.player_key) hidden,
+                        EXISTS (SELECT 1 FROM comp_ratings r WHERE r.player_key = s.player_key) rated
+                 FROM comp_player_stats s LEFT JOIN players p ON p.id = s.player_id
+                 WHERE s.comp_game_id IN ($in) AND s.player_key IN ($kin) ORDER BY s.id", [...$ids, ...$keys])->fetchAll('assoc') as $r) {
+                $shown = !$r['hidden'] && !($r['player_id'] !== null && $r['track'] !== null && ((int)$r['track'] !== 1 || (int)$r['cheater'] !== 0));
+                $duels[$r['player_key']] += ['name' => (string)$r['display'], 'country' => $r['country'], 'shown' => $shown, 'profile' => (bool)$r['rated']];
+            }
+            $duels = array_values(array_filter($duels, fn($d) => !empty($d['shown'])));
+            usort($duels, fn($a, $b) => [$b['kills'] + $b['deaths'], $b['kills']] <=> [$a['kills'] + $a['deaths'], $a['kills']]);
+            $out['duels'] = $duels;
+        }
+
+        return $out;
     }
 
     /** The clan the player wears now, as CompetitiveClans reads it: the last clan tag in their names (a protected tag needs the admin's tick) */

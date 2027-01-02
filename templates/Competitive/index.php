@@ -154,9 +154,12 @@ $metals = [['1st place', 'text-yellow-300', 'border-t-yellow-300', 'ring-yellow-
     unset($mapCounts[(string)($games[0]['map'] ?? '')]);
     arsort($mapCounts);
     $bannerMap = $mapCounts ? $this->Layout->mapImage((string)array_key_first($mapCounts)) : '/img/bullet.jpg'; ?>
-    <header class="relative overflow-hidden rounded-xl border border-white/10">
-        <img src="<?= h($bannerMap) ?>" alt="" class="absolute inset-0 h-full w-full object-cover">
-        <div class="absolute inset-0 bg-gradient-to-r from-black/95 via-black/70 to-black/30"></div>
+    <?php /* no overflow-hidden on the header: the share menu hangs out of it; the picture is clipped by its own box */ ?>
+    <header class="relative z-20 rounded-xl border border-white/10">
+        <div class="absolute inset-0 overflow-hidden rounded-xl">
+            <img src="<?= h($bannerMap) ?>" alt="" class="absolute inset-0 h-full w-full object-cover">
+            <div class="absolute inset-0 bg-gradient-to-r from-black/95 via-black/70 to-black/30"></div>
+        </div>
         <div class="relative flex flex-wrap items-end justify-between gap-x-8 gap-y-4 px-5 py-8 md:px-10 md:py-12">
             <div class="flex min-w-0 flex-col gap-3 drop-shadow-lg">
                 <div class="text-xs font-bold uppercase tracking-[0.14em] text-blue-400">

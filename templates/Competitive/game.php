@@ -34,6 +34,10 @@ $this->start('meta'); ?>
 <?php $this->end();
 $afps = ($game['source'] ?? 'live') === 'actionfps';
 $hasAcc = (bool)array_filter($players, fn($p) => (int)($p['shot_damage'] ?? 0) > 0);
+// the server's log was read for this game (CompetitiveLogImport): weapons, streaks, duels, minute by minute
+$hasLog = !empty($game['log_file']) && (bool)array_filter($players, fn($p) => $p['weapons'] !== null);
+$weaponInfo = \App\Service\CompetitiveLogImport::WEAPONS;
+$shownName = fn(array $p) => (string)($p['player_id'] ? ($p['profile_name'] ?? $p['name']) : $p['name']);
 $teamStyle = ['CLA' => ['band' => 'bg-red-600/45', 'text' => 'text-red-400'], 'RVSF' => ['band' => 'bg-blue-600/45', 'text' => 'text-blue-400']];
 ?>
 <div class="relative min-h-[calc(100svh-4rem)] bg-zinc-950 bg-cover bg-center bg-fixed text-white"
@@ -47,6 +51,9 @@ $teamStyle = ['CLA' => ['band' => 'bg-red-600/45', 'text' => 'text-red-400'], 'R
             <?php if (!empty($clanMatch)): ?>
                 <a href="<?= $this->Url->build(['action' => 'clans']) ?>" class="rounded bg-amber-400 px-2 py-0.5 text-xs font-bold uppercase text-black hover:bg-amber-300" title="All clan matches">
                     <i class="fa-solid fa-shield-halved mr-1" aria-hidden="true"></i>Clan match: <?= h($clanMatch['CLA']) ?> vs <?= h($clanMatch['RVSF']) ?></a>
+            <?php endif; ?>
+            <?php if ($hasLog): ?>
+                <a href="#log" class="rounded border border-amber-300/50 px-2 py-0.5 text-xs font-bold uppercase text-amber-200 hover:bg-amber-500/20" title="This game was read from the server's log: weapons, streaks, duels"><i class="fa-solid fa-file-lines mr-1" aria-hidden="true"></i>Server log</a>
             <?php endif; ?>
             <span><?= h(strtoupper((string)$game['mode'])) ?> &middot; <?= h($game['team_size']) ?></span>
             <span><?= $afps ? 'from ActionFPS' : h($this->Layout->serverName($game['server_name'])) ?></span>
@@ -118,6 +125,11 @@ $teamStyle = ['CLA' => ['band' => 'bg-red-600/45', 'text' => 'text-red-400'], 'R
                                     : ($p['player_id']
                                     ? $this->Html->link(h((string)($p['profile_name'] ?? $p['name'])) . ' ' . $this->Layout->flag($p['country']), ['controller' => 'Players', 'action' => 'view', $p['player_id']], ['escape' => false, 'class' => 'hover:text-blue-300'])
                                     : h($p['name'])) ?>
+                                <?php $guns = $p['weapons'] !== null ? (json_decode((string)$p['weapons'], true) ?: []) : [];
+                                if ($guns): arsort($guns); $gun = (string)array_key_first($guns); ?>
+                                    <?= $this->element('weapon_icon', ['key' => $weaponInfo[$gun][0] ?? 'crosshair', 'class' => 'ml-1 inline-block h-4 w-4 opacity-80',
+                                        'alt' => $weaponInfo[$gun][1] ?? $gun, 'title' => 'Main weapon: ' . ($weaponInfo[$gun][1] ?? $gun) . ', ' . $guns[$gun] . ' of ' . array_sum($guns) . ' kills']) ?>
+                                <?php endif; ?>
                                 <?php if (!$p['at_end']): ?><span class="text-[10px]" title="played <?= round((float)$p['share'] * 100) ?>% of the game">left</span><?php endif; ?>
                             </td>
                             <?php if ($flagMode): ?><td class="px-2 py-1 text-right font-mono"><?= (int)$p['flags'] ?></td><?php endif; ?>
@@ -137,6 +149,101 @@ $teamStyle = ['CLA' => ['band' => 'bg-red-600/45', 'text' => 'text-red-400'], 'R
             </section>
         <?php endforeach; ?>
     </div>
+    <?php if ($hasLog):
+        $logRows = array_values(array_filter($players, fn($p) => $p['weapons'] !== null && in_array($p['team'], ['CLA', 'RVSF'], true)));
+        usort($logRows, fn($a, $b) => [$a['team'], -(int)$a['frags']] <=> [$b['team'], -(int)$b['frags']]);
+        $usedWeapons = [];
+        foreach ($logRows as $p) {
+            $usedWeapons += array_filter(json_decode((string)$p['weapons'], true) ?: []);
+        }
+        $usedWeapons = array_values(array_filter(array_keys($weaponInfo), fn($w) => isset($usedWeapons[$w])));
+        $duel = [];
+        foreach ($kills as $k) {
+            $duel[$k['killer_key']][$k['victim_key']] = (int)$k['n'];
+        }
+        $maxDuel = max(1, ...array_values(array_map(fn($row) => max($row), $duel ?: [[1]])));
+        ?>
+    <section id="log" class="scroll-mt-20 overflow-hidden rounded-xl border border-white/10 bg-black/50">
+        <div class="px-4 pt-3">
+            <h2 class="text-lg font-bold"><i class="fa-solid fa-file-lines mr-2 text-amber-300" aria-hidden="true"></i>From the server log</h2>
+            <p class="pb-2 text-xs text-zinc-400">Every kill of the game as the server wrote it down: kills by weapon, headshots, the longest run of kills without dying, and the flag work.</p>
+        </div>
+        <div class="overflow-x-auto">
+            <table class="w-full text-sm">
+                <thead class="text-[11px] uppercase tracking-wide text-zinc-400">
+                <tr>
+                    <th class="px-3 py-1 text-left">Player</th>
+                    <?php foreach ($usedWeapons as $w): ?>
+                        <th class="px-2 py-1 text-right" title="Kills with: <?= h($weaponInfo[$w][1]) ?>"><?= $this->element('weapon_icon', ['key' => $weaponInfo[$w][0], 'class' => 'ml-auto h-4 w-4', 'alt' => $weaponInfo[$w][1]]) ?></th>
+                    <?php endforeach; ?>
+                    <th class="px-2 py-1 text-right" title="Sniper headshots">HS</th>
+                    <th class="px-2 py-1 text-right" title="Gibs: grenade and close shotgun kills">Gibs</th>
+                    <th class="px-2 py-1 text-right" title="Longest run of kills without dying">Streak</th>
+                    <th class="px-2 py-1 text-right" title="Flags taken from the enemy base">Stolen</th>
+                    <th class="px-2 py-1 text-right" title="Own flag brought back">Returned</th>
+                    <th class="px-2 py-1 text-right" title="Died or dropped while carrying the flag">Lost</th>
+                    <th class="px-2 py-1 text-right">Suicides</th>
+                </tr>
+                </thead>
+                <tbody>
+                <?php foreach ($logRows as $p): $guns = json_decode((string)$p['weapons'], true) ?: []; $most = $guns ? max($guns) : 0; ?>
+                    <tr class="border-t border-white/5">
+                        <td class="px-3 py-1 <?= $teamStyle[$p['team']]['text'] ?>"><?= h($shownName($p)) ?></td>
+                        <?php foreach ($usedWeapons as $w): $n = (int)($guns[$w] ?? 0); ?>
+                            <td class="px-2 py-1 text-right font-mono <?= $n === 0 ? 'text-zinc-600' : ($n === $most ? 'font-bold text-amber-300' : 'text-zinc-200') ?>"><?= $n ?: '·' ?></td>
+                        <?php endforeach; ?>
+                        <td class="px-2 py-1 text-right font-mono"><?= (int)$p['headshots'] ?></td>
+                        <td class="px-2 py-1 text-right font-mono"><?= (int)$p['gibs'] ?></td>
+                        <td class="px-2 py-1 text-right font-mono font-bold"><?= (int)$p['streak'] ?></td>
+                        <td class="px-2 py-1 text-right font-mono"><?= (int)$p['stolen'] ?></td>
+                        <td class="px-2 py-1 text-right font-mono"><?= (int)$p['returned'] ?></td>
+                        <td class="px-2 py-1 text-right font-mono text-zinc-400"><?= (int)$p['flag_lost'] ?></td>
+                        <td class="px-2 py-1 text-right font-mono text-zinc-400"><?= (int)$p['suicides'] ?></td>
+                    </tr>
+                <?php endforeach; ?>
+                </tbody>
+            </table>
+        </div>
+    </section>
+
+    <?php if ($duel): ?>
+    <section class="overflow-hidden rounded-xl border border-white/10 bg-black/50">
+        <div class="px-4 pt-3">
+            <h2 class="text-lg font-bold"><i class="fa-solid fa-people-arrows mr-2 text-amber-300" aria-hidden="true"></i>Who killed whom</h2>
+            <p class="pb-2 text-xs text-zinc-400">Each row is a player, each column the one they killed. Teamkills are left out.</p>
+        </div>
+        <div class="overflow-x-auto">
+            <table class="w-full text-sm">
+                <thead class="text-[11px] tracking-wide text-zinc-400">
+                <tr>
+                    <th class="px-3 py-1 text-left uppercase">Killer</th>
+                    <?php foreach ($logRows as $v): ?>
+                        <th class="max-w-24 truncate px-2 py-1 text-right font-semibold <?= $teamStyle[$v['team']]['text'] ?>" title="<?= h($shownName($v)) ?>"><?= h($shownName($v)) ?></th>
+                    <?php endforeach; ?>
+                </tr>
+                </thead>
+                <tbody>
+                <?php foreach ($logRows as $k): ?>
+                    <tr class="border-t border-white/5">
+                        <th scope="row" class="px-3 py-1 text-left font-semibold <?= $teamStyle[$k['team']]['text'] ?>"><?= h($shownName($k)) ?></th>
+                        <?php foreach ($logRows as $v): $n = $duel[$k['player_key']][$v['player_key']] ?? 0; ?>
+                            <?php if ($k['team'] === $v['team']): ?>
+                                <td class="px-2 py-1 text-right font-mono text-zinc-700">&middot;</td>
+                            <?php else: ?>
+                                <td class="px-2 py-1 text-right font-mono" style="background-color: rgba(251,191,36,<?= round($n / $maxDuel * 0.35, 3) ?>)"><?= $n ?></td>
+                            <?php endif; ?>
+                        <?php endforeach; ?>
+                    </tr>
+                <?php endforeach; ?>
+                </tbody>
+            </table>
+        </div>
+    </section>
+    <?php endif; ?>
+
+    <?= $this->element('game_timeline', ['timeline' => $timeline, 'votes' => [], 'flagMode' => $flagMode]) ?>
+    <?php endif; ?>
+
     <?php // the Elo calculation of every rated player (CompetitiveRatings): before + K x (result - win chance) = after
     $rated = array_values(array_filter($players, fn($p) => $p['rating_after'] !== null && $p['expected'] !== null));
     usort($rated, fn($a, $b) => [$a['team'], -(float)$a['rating_before']] <=> [$b['team'], -(float)$b['rating_before']]); ?>
@@ -187,6 +294,10 @@ $teamStyle = ['CLA' => ['band' => 'bg-red-600/45', 'text' => 'text-red-400'], 'R
     <?php endif; ?>
     <p class="text-xs text-zinc-500"><?= $afps
         ? 'From actionfps.com, the clan scene\'s old ladder: flags and frags only.'
-        : 'Seen by the live view every few seconds (these servers have no logs we get): no kills by weapon' . ($hasAcc ? '.' : ', and no damage rate - the server hides it in match mode.') ?></p>
+        : ($hasLog
+            ? (($game['source'] ?? 'live') === 'log'
+                ? 'Read from the server\'s log alone (the live view did not see this game): no damage rate.'
+                : 'The result comes from the live view, the kills by weapon, streaks and duels from the server\'s log.')
+            : 'Seen by the live view every few seconds (no server log for this game): no kills by weapon' . ($hasAcc ? '.' : ', and no damage rate - the server hides it in match mode.')) ?></p>
 </div>
 </div>
